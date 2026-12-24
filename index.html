@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en-CA">
+<head>
+<meta charset="utf-8">
+<title>BenGames</title>
+<meta name="claude:search" content="BenGames is a collection of twenty 3D games in the browser: chess, checkers, Reversi, Gomoku, Go, backgammon, cribbage, thirty-one, solitaire, Free Cell, word games, gem matching, Minesweeper, a fluid sorting puzzle, Game of Life and four arcade games. Pick a game from a colourful menu, play the computer or someone beside you, play the board games live with a friend online, undo moves and come back to saved games. An arcade, board game and card game site.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800&family=Titan+One&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1c1210);--ink:light-dark(#2a1712,#fbeee9);--soft:light-dark(#6b4a41,#cfaea4)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip}
+body.playing{overflow:hidden}h1,h2,b{font-family:"Titan One","Arial Black",sans-serif;font-weight:400;line-height:1.05;margin:0}
+button,.btn{font:800 16px/1 Nunito,system-ui,sans-serif;min-height:44px;padding:0 16px;border:0;border-radius:12px;cursor:pointer;color:inherit;background:#0000;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none}
+:focus-visible{outline:3px solid #ffcf3f;outline-offset:2px}button:disabled{opacity:.4;cursor:default}canvas{display:block;outline-offset:-3px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main id="menu">
+<style>
+#top{background:#e2462c;color:#fff;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,8fr);align-items:center;overflow:hidden}
+#top>div:first-child{padding:28px 0 28px max(5vw,16px);position:relative;z-index:1}
+#top h1{font-size:clamp(40px,6vw,64px)}#top p{font-size:18px;max-width:34ch;margin:12px 0 20px;font-weight:700}
+#top .go{display:flex;flex-wrap:wrap;gap:10px}#online{background:#8f2412;color:#fff}
+#hero{height:clamp(260px,38vw,440px)}.btn{background:#fff;color:#a52b15;min-height:48px;padding:0 20px}
+#filter{display:flex;flex-wrap:wrap;gap:8px;padding:24px max(5vw,16px) 16px}#filter button{background:light-dark(#fbe4de,#3a2520)}#filter button[aria-pressed=true]{background:#e2462c;color:#fff}
+#games{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:18px;padding:0 max(5vw,16px) 48px}
+#games a{position:relative;background:var(--c);color:#fff;border-radius:18px;overflow:hidden;text-decoration:none;display:flex;flex-direction:column;padding-bottom:16px;transition:transform .18s}
+#games a:hover{transform:translateY(-4px)}#games img{width:100%;height:auto;aspect-ratio:4/3;object-fit:cover;display:block}
+#games b{font-size:21px;padding:4px 16px 4px}#games span{padding:0 16px;font-size:15px;line-height:1.35}
+#games i{position:absolute;top:10px;left:10px;background:#fff;color:#2a1712;font:800 13px/1 Nunito,sans-serif;padding:7px 10px;border-radius:99px}
+footer{padding:20px max(5vw,16px) 40px;color:var(--soft);font-size:14px;max-width:80ch}
+@media(max-width:640px){#top{grid-template-columns:1fr}#top>div:first-child{padding:26px 16px 0}#hero{height:58vw}#games{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}#games b{font-size:17px;padding:4px 12px}#games span{display:none}#games a{padding-bottom:12px}}
+</style>
+<header id="top"><div><h1>BenGames</h1><p>Twenty games in 3D. Play the computer, someone beside you or a friend online.</p><div class="go"><a class="btn" id="cont" hidden></a><button class="btn" id="online">Play online</button></div></div><div id="hero"></div></header>
+<nav id="filter" aria-label="Filter games"><button data-f="all">All games</button><button data-f="duo">Versus</button><button data-f="solo">Solo</button><button data-f="action">Action</button></nav>
+<div id="games"></div>
+<footer>Games save themselves in this browser. Word lists come from SCOWL, copyright Kevin Atkinson.</footer>
+</main>
+
+<section id="play" hidden>
+<style>
+#play{position:fixed;inset:0;height:100dvh;background:var(--c);color:#fff;display:flex;flex-direction:column}
+#bar{display:flex;align-items:center;gap:4px;padding:8px max(12px,env(safe-area-inset-right)) 0 max(12px,env(safe-area-inset-left))}#bar h2{font-size:20px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-left:4px}
+#bar button,#tools button{background:#ffffff26}#bar button:hover,#tools button:hover:not(:disabled){background:#ffffff40}#play svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;flex:none}
+#stage{flex:1;min-height:0;position:relative;overflow:hidden}
+#foot{padding:0 12px max(12px,env(safe-area-inset-bottom));display:grid;gap:10px;justify-items:center}#status{margin:0;font-weight:800;font-size:17px;text-align:center;min-height:26px;text-wrap:balance}
+#tools{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}#extra{display:contents}
+#result{background:#fff;color:#2a1712;border-radius:16px;padding:12px 12px 12px 18px;display:flex;align-items:center;gap:16px;max-width:560px}#rt{font-size:22px;display:block}#rx{line-height:1.3;display:block}
+.main{background:#e2462c!important;color:#fff!important;flex:none}
+#flash{position:absolute;left:50%;top:10px;transform:translate(-50%,-8px);background:#2a1712;color:#fff;padding:10px 16px;border-radius:12px;font-weight:800;opacity:0;pointer-events:none;transition:.18s;max-width:92%;text-align:center}#flash.on{opacity:1;transform:translate(-50%,0)}
+#live{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+@media(max-width:760px){#bar button span,#undo span,#redo span{display:none}#bar button{padding:0 12px}#bar h2{font-size:18px}#tools button{padding:0 13px}}
+@media(max-height:480px){#foot{grid-template-columns:1fr auto;align-items:center}#bar{padding-top:4px}#bar button,#tools button{min-height:40px}}
+</style>
+<div id="bar">
+<button id="back" aria-label="All games"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg><span>Games</span></button><h2 id="gname"></h2>
+<button id="new" aria-label="New game"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>New game</span></button>
+<button id="how" aria-label="How to play"><svg viewBox="0 0 24 24"><path d="M9 9a3 3 0 1 1 4.5 2.6c-1 .6-1.5 1.2-1.5 2.4M12 18v.01"/></svg><span>How to play</span></button>
+<button id="view" aria-label="View from above" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5zM3 8v8l9 5 9-5V8M12 13v8"/></svg><span>View</span></button>
+<button id="snd" aria-label="Sound"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM17 9a4 4 0 0 1 0 6"/></svg><span>Sound on</span></button>
+</div>
+<div id="stage"><div id="flash"></div></div>
+<div id="foot"><p id="status"></p><div id="result" hidden><div><b id="rt"></b><span id="rx"></span></div><button id="again" class="main">Play again</button></div>
+<div id="tools"><button id="undo" aria-label="Undo"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></svg><span>Undo</span></button><button id="redo" aria-label="Redo"><svg viewBox="0 0 24 24"><path d="M15 14l5-5-5-5M20 9H10a6 6 0 0 0 0 12h3"/></svg><span>Redo</span></button><div id="extra"></div></div></div>
+<div id="live" aria-live="polite"></div>
+</section>
+
+<dialog id="dlg" aria-labelledby="dt">
+<style>
+dialog{border:0;border-radius:20px;padding:22px;width:min(440px,92vw);background:light-dark(#fff,#2b1b17);color:var(--ink)}dialog::backdrop{background:#0008}
+#dt{font-size:24px;margin-bottom:10px}#dx{margin:0 0 12px}#db ul{margin:0;padding-left:20px}#db li{margin-bottom:8px}#df{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}#df button{background:light-dark(#fbe4de,#47302a)}
+fieldset{border:0;padding:0;margin:0 0 14px;display:flex;flex-wrap:wrap;gap:8px}legend{font-weight:800;padding:0;margin-bottom:6px}fieldset label{position:relative;cursor:pointer}fieldset input{position:absolute;opacity:0;inset:0}
+fieldset span{display:flex;align-items:center;min-height:44px;padding:0 15px;border-radius:12px;background:light-dark(#fbe4de,#47302a);font-weight:700}fieldset input:checked+span{background:#e2462c;color:#fff}fieldset input:focus-visible+span{outline:3px solid #ffcf3f;outline-offset:2px}
+#nick{font:700 17px Nunito,sans-serif;width:100%;min-height:48px;padding:0 14px;border-radius:12px;border:2px solid #e2462c;background:transparent;color:inherit;margin-top:6px}#nick.need{background:#ffcf3f40}#db>label{font-weight:800}.sub{margin:16px 0 8px;font-weight:800}.rows .sub{font-weight:500;margin:0}.rows{display:grid;gap:8px}.rows.two{grid-template-columns:1fr 1fr}.rows button{background:light-dark(#fbe4de,#47302a)}#dlg{max-height:92dvh;overflow:auto}
+#ask{font:800 24px Nunito,sans-serif;letter-spacing:.2em;text-transform:uppercase;width:100%;min-height:52px;padding:0 14px;border-radius:12px;border:2px solid #e2462c;background:transparent;color:inherit}
+</style>
+<h2 id="dt"></h2><p id="dx"></p><div id="db"></div><div id="df"></div>
+</dialog>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script src="engine.js"></script>
+<script src="kit.js"></script>
+<script src="words.js"></script>
+<script src="boards.js"></script>
+<script src="cards.js"></script>
+<script src="puzzles.js"></script>
+<script src="action.js"></script>
+<script src="net.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
