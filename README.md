@@ -1,15 +1,17 @@
 # BenGames
 
-Twenty-nine games in 3D that run in the browser, on a computer or a phone.
+Thirty-six games in 3D that run in the browser, on a computer or a phone.
 
 **[Play it here](https://claude.ai/artifact/W3j2WVYHJy4CVsdhgX6MJ7)**
 
-- **Versus:** Chess, Checkers, Four in a row, Reversi, Backgammon, Mancala, Go, Gomoku, Cribbage, Thirty-one. Play the computer, or a friend on the same device in the board games.
+- **Versus:** Chess, Checkers, Four in a row, Reversi, Backgammon, Mancala, Go, Gomoku, Cribbage, Thirty-one, Three in a row, Dots and boxes, Snakes and ladders. Play the computer or someone beside you.
 - **Cards and tiles:** Klondike, Spider, Free Cell, Mahjong.
-- **Words and puzzles:** Chess puzzles, Sudoku, Five letters, Word cross, 2048, Gem match, Fluid mix, Minesweeper, Cups, Game of Life.
-- **Action:** Tower, Sky hopper, Spider swing, Thrust, Hospital rush.
+- **Words and puzzles:** Chess puzzles, Sudoku, Five letters, Word cross, 2048, Gem match, Fluid mix, Minesweeper, Cups, Copy cat, Game of Life.
+- **Action:** Tower, Sky hopper, Spider swing, Thrust, Hospital rush, Air hockey, Bowling, Balloon pop.
 
-The eight board games have four computer levels, and most games have hints. After a game of Chess, Checkers, Four in a row, Reversi, Mancala, Go or Gomoku you can look back through it move by move, see where it turned and play on from any point. There are six daily puzzles, the same for everyone.
+Twenty-six of them can be played by two people on one screen. The menu keeps these together under **Play together, here**, with the ones that suit small children first. They have big targets, need little or no reading, and are over in a few minutes.
+
+The eight classic board games have four computer levels, and most games have hints. After a game of Chess, Checkers, Four in a row, Reversi, Mancala, Go or Gomoku you can look back through it move by move, see where it turned and play on from any point. There are six daily puzzles, the same for everyone.
 
 ## Run it yourself
 
@@ -30,12 +32,13 @@ Online play uses a live connection that claude.ai provides, so it only works in 
 | `index.html` | The page, menu and styles |
 | `app.js` | Menu, game screen, saving, undo, input, looking back, daily puzzles |
 | `engine.js` | 3D stage, animation, sound |
-| `kit.js` | 3D models: pieces, cards, dice, boards |
+| `kit.js`, `kit2.js` | 3D models: pieces, cards, dice, boards |
 | `core.js` | Shared basics and the general computer player |
 | `mind.js` | Computer players for Chess, Go, Gomoku, Checkers, Reversi and Four in a row, and the solitaire solvers |
 | `bgnet.js` | The backgammon player: a small neural network that learned by playing itself |
 | `brain.js` | Runs the computer players in a separate thread |
 | `boards.js`, `cards.js`, `extras.js`, `puzzles.js`, `tactics.js`, `tiles.js`, `action.js` | The games |
+| `kids.js`, `party.js` | Games for small children and for two people at one screen |
 | `chesspuzzles.js` | Chess puzzles, generated for BenGames and checked with Stockfish |
 | `net.js` | Online play, including checks on what the other player sends |
 | `words.js` | Word lists |
@@ -55,6 +58,8 @@ Measured in short test matches on one desktop computer, at the Expert level. A p
 ## Credits
 
 Inspired by [AlexGames](https://github.com/alexbarry/AlexGames) by Alex Barry. BenGames is a separate project, written from scratch, and uses none of its code.
+
+The game finder, favourites and surprise button follow ideas in [ABCGames](https://claude.ai/artifact/S1seVCAsRr39XuXXr9zfck), Conor’s much bigger collection that grew from BenGames. No code from it is used here.
 
 Made with Claude, an AI assistant.
 

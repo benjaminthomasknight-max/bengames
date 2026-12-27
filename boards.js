@@ -9,14 +9,14 @@ function duel(d) {
   const name = (S, G, t) => G.opt.mode === 'two' ? d.sides[t] : t === G.me ? 'You' : G.them;
   return game({
     group: 'duo', tilt: 52, ...d,
-    opts: [MODE, LEVEL, { k: 'side', label: 'You play', choices: [['0', d.sides[0]], ['1', d.sides[1]]] }, ...(d.opts || [])],
+    opts: [d.here ? { ...MODE, choices: MODE.choices.slice(0, 2) } : MODE, LEVEL, { k: 'side', label: 'You play', choices: [['0', d.sides[0]], ['1', d.sides[1]]] }, ...(d.opts || [])],
     enter(G) { G.me = G.opt.mode === 'two' ? 0 : G.opt.mode === 'online' ? Net.me() : +G.opt.side; Stage.flip = G.me === 1 && !d.noFlip; },
     rest: (S, G) => G.opt.mode === 'two' || ((G.opt.mode !== 'online' || Net.ready()) && (S.t === G.me || !!d.pause?.(S))),
     result(S, G) {
       const o = d.over(S); if (!o) return null;
       if (o.win < 0) return { title: 'Draw', text: o.why, win: null };
       const two = G.opt.mode === 'two', won = two || o.win === G.me;
-      return { title: two ? d.sides[o.win] + ' wins' : won ? 'You win!' : G.them + ' wins', text: o.why, win: won };
+      return { title: two ? d.sides[o.win] + (d.pl ? ' win!' : ' wins') : won ? 'You win!' : G.them + ' wins', text: o.why, win: won };
     },
     pick: (S, L) => d.deep && (L === 'hard' || L === 'expert' || L === 'hint') ? d.deep(S, L === 'hard' ? { ms: 500, depth: d.deepHard } : { ms: (L === 'hint' ? 500 : 800) * BG.time }) : d.ai ? d.ai(S, L) : L === 'easy' && Math.random() < .3 ? d.moves(S)[rnd(d.moves(S).length)] : think(d, S, (L === 'expert' ? 1000 : L === 'hint' ? 500 : 300) * BG.time, L === 'easy' ? 1 : L === 'medium' ? (d.mid || 3) - 1 : L === 'hard' ? (d.mid || 3) + 1 : 14),
     // for looking back over a game: the best move here, and the chance (0 to 1) that player 0 wins from here

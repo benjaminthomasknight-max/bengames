@@ -278,7 +278,7 @@ const Sound = (() => {
   }
   const buzz = p => { if (shake && navigator.vibrate) try { navigator.vibrate(p); } catch { } };
   return {
-    kind: '', get on() { return on; }, toggle() { on = !on; store.set('sound', on); return on; }, get shake() { return shake; }, set shake(v) { shake = v; store.set('shake', v); buzz(20); }, buzz,
+    kind: '', note: (f, t = .3, v = .16) => { tone(f, t, 'triangle', v); tone(f * 2, t * .7, 'sine', v * .3); }, get on() { return on; }, toggle() { on = !on; store.set('sound', on); return on; }, get shake() { return shake; }, set shake(v) { shake = v; store.set('shake', v); buzz(20); }, buzz,
     tap() { tone(520, .05, 'triangle', .09); },
     place() { buzz(8); const k = this.kind; if (k === 'card') puff(2600, .09, .5, .8); else if (k === 'stone') { puff(3200, .03, .5, 2); tone(1250, .045, 'sine', .14); } else if (k === 'wood') { puff(900, .05, .7, 1.5); tone(190, .09, 'triangle', .24); } else { tone(210, .09, 'triangle', .22); tone(900, .03, 'square', .02); } },
     knock(v = 1) { puff(1500, .035, .55 * v, 1.8); tone(300, .05, 'triangle', .1 * v); },

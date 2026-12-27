@@ -1,8 +1,10 @@
 // The shell: menu, game screen, saving, undo, input
 const Cfg = { d: { cards: 'auto', four: false, tips: true, ...(store.get('set') || {}) }, set(k, v) { this.d[k] = v; store.set('set', this.d); } };
-const ORDER = 'chess tactics checkers four reversi backgammon mancala go gomoku cribbage thirtyone klondike spider freecell tiles sudoku fiveletters wordcross merge gems mines fluid cups life tower hopper swing thrust hospital'.split(' ');
+const ORDER = 'chess tactics checkers four three dots ladders reversi backgammon mancala go gomoku cribbage thirtyone klondike spider freecell tiles sudoku fiveletters wordcross merge gems mines fluid cups copycat life hockey bowling balloons tower hopper swing thrust hospital'.split(' ');
 BG.games.sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id));
 const DAILY = ['tactics', 'tiles', 'fiveletters', 'wordcross', 'sudoku', 'freecell'];
+// games two people can play on one device, and the ones a small child can enjoy, best first
+const KIDS = 'ladders balloons hockey bowling three cups copycat tower hopper hospital dots four'.split(' '), twoUp = g => (g.opts || []).some(o => o.k === 'mode' && o.choices.some(c => c[0] === 'two'));
 const LINK = 'https://claude.ai/artifact/W3j2WVYHJy4CVsdhgX6MJ7';
 const Day = { // one set of puzzles a day, the same for everyone
   key: (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`,
@@ -30,9 +32,9 @@ const PIECE = { p: 'M12 4a3.2 3.2 0 0 1 2 5.7c.3 3 1.6 5.300 3 7.300H7c1.400-2 2
 const glyph = t => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${PIECE[t]}M6 18.300h12V21H6z"/></svg>`;
 
 const G = {
-  g: null, S: null, ui: {}, opt: {}, keep: {}, hist: [], i: 0, busy: false, done: false, me: 0, portrait: false, sec: 0, run: 0, timers: new Set(), day: null, touch: false,
+  g: null, S: null, ui: {}, opt: {}, keep: {}, hist: [], i: 0, busy: false, done: false, me: 0, portrait: false, sec: 0, run: 0, timers: new Set(), day: null, duo: false, relay: [], touch: false,
   get root() { return Stage.root; }, get them() { return this.opt.mode === 'online' ? Net.them || 'Your friend' : 'Computer'; },
-  get slot() { return 'game.' + this.g.id + (this.day ? '.day' : ''); },
+  get slot() { return 'game.' + this.g.id + (this.day ? '.day' : this.duo ? '.two' : ''); }, get ok() { return 'opt.' + this.g.id + (this.duo ? '.two' : ''); }, // two people sharing a screen have a saved game and settings of their own
   save() { if (this.rv) return; if (this.g && !this.g.live && this.opt.mode !== 'online') { const c = Math.max(0, Math.min(this.i, this.hist.length - 120)); store.set(this.slot, { opt: this.opt, hist: this.hist.slice(c, c + 120), i: this.i - c, sec: this.sec, over: this.done, at: Date.now(), day: this.day || undefined }); } },
   later(f, ms) { const r = this.run, t = setTimeout(() => { this.timers.delete(t); if (r === this.run) f(); }, calm ? ms * .6 : ms); this.timers.add(t); },
   wait(ms) { const r = this.run; return new Promise(ok => setTimeout(() => ok(r === this.run), ms)); },
@@ -45,7 +47,8 @@ const G = {
   // on small touch boards the first tap only aims; the second plays
   aimed(i, least = 34) { if (!this.touch || this.ui.aim === i || Stage.gap(...this.g.cell()) >= least) return false; this.ui = { aim: i }; Sound.tap(); this.draw(); return true; },
   commit(S, o = {}) {
-    if (this.rv) Look.end(true); const net = this.opt.mode === 'online'; if (net) { if (!o.remote) Net.push(S); o = {}; }
+    if (this.rv) Look.end(true); if (this.opt.mode === 'two' && this.S && this.S.t !== S.t) this.quiet = performance.now() + 600; // a double tap must not play the next person's turn
+    const net = this.opt.mode === 'online'; if (net) { if (!o.remote) Net.push(S); o = {}; }
     if (o.wall) { this.hist = [S]; this.i = 0; } else { this.hist.length = this.i + 1; this.hist.push(S); if (this.hist.length > 240) this.hist.shift(); this.i = this.hist.length - 1; }
     this.S = S; this.ui = {}; this.tip(null); this.settle(true);
   },
@@ -69,7 +72,7 @@ const G = {
   status(t) { if (t !== this.st) { this.st = t; $('#status').textContent = t; } },
   tip(t) { $('#tip').hidden = !t; if (t) $('#tip span').textContent = t; else if (this.g) store.set('seen.' + this.g.id, 1); },
   seats() { // who is playing, whose turn it is, and what they have taken
-    const g = this.g, d = g.seats && !g.live && this.S ? g.seats(this.S, this) : null, two = this.opt.mode === 'two', top = two ? 1 : 1 - this.me;
+    const g = this.g, d = g.seats && !g.live && this.S ? g.seats(this.S, this) : null, two = this.opt.mode === 'two', top = two ? 1 : 1 - this.me; $('#play').classList.toggle('pair', two);
     [[top, '#seat1'], [1 - top, '#seat0']].forEach(([t, q]) => {
       const e = $(q); e.hidden = !d; if (!d) return; const s = d[t], who = s.name || (two ? (g.sides || ['Cream', 'Dark'])[t] : t === this.me ? 'You' : this.them), cpu = !two && t !== this.me && this.ranked, on = !this.done && this.S.t === t && !this.S.mark, sig = JSON.stringify([s, who, cpu && this.opt.level, on, g.chips]);
       if (e.dataset.sig === sig) return; e.dataset.sig = sig; e.classList.toggle('on', on); const [i, b, l, c, x, n] = e.children; i.style.background = g.chips[t]; b.textContent = who; l.hidden = !cpu; l.textContent = LEVELS[this.opt.level] || ''; c.innerHTML = (s.cap || []).map(glyph).join(''); c.style.color = g.chips[1 - t]; x.textContent = s.x || ''; n.textContent = s.big ?? ''; n.hidden = s.big === undefined;
@@ -88,13 +91,19 @@ const G = {
   record() { if (!this.ranked) return ''; const s = ((store.get('stat.' + this.g.id) || {}).lv || {})[this.opt.level]; return s && s.w ? ` You’ve won ${s.w} of ${s.p} on ${this.opt.level}` + (s.run > 1 ? `, ${s.run} in a row.` : '.') : ''; },
   banner(r, again) {
     $('#look').hidden = true; const b = $('#result'); b.hidden = !r; $('#back2').hidden = !(r && this.g.rate && this.hist.length > 4); $('#status').hidden = !!r; if (!r) return; $('#rt').textContent = r.title; const net = this.opt.mode === 'online'; $('#rx').textContent = r.text + (this.g.live || net ? '' : this.record());
-    const a = $('#again'), o = $('#other'); a.textContent = this.day ? 'Copy result' : this.g.next || 'Play again'; a.onclick = again || (this.day ? () => this.brag() : net ? () => Net.rematch() : () => this.fresh(this.opt)); o.hidden = true;
+    const a = $('#again'), o = $('#other'); a.textContent = r.next || (this.day ? 'Copy result' : this.g.next || 'Play again'); a.onclick = again || (this.day ? () => this.brag() : net ? () => Net.rematch() : () => this.fresh(this.opt)); o.hidden = true;
     if (this.day) { o.hidden = false; o.textContent = 'More puzzles'; o.onclick = () => { location.hash = ''; }; }
     else if (this.ranked && !again) { const L = Object.keys(LEVELS), i = L.indexOf(this.opt.level), j = r.win ? i + 1 : r.win === false ? i - 1 : -1; if (L[j]) { o.hidden = false; o.textContent = 'Try ' + LEVELS[L[j]].toLowerCase(); o.onclick = () => this.fresh({ ...this.opt, level: L[j] }); } }
     $('#live').textContent = r.title + ' ' + r.text;
   },
   async brag() { const t = `BenGames daily, ${Day.words()}\n${this.g.name}: ` + (this.g.brag ? this.g.brag(this.S, this).filter(Boolean).join('\n') : 'done') + '\n' + LINK; try { await navigator.clipboard.writeText(t); this.flash('Copied. Paste it to a friend'); } catch { const a = document.createElement('textarea'); a.id = 'copy'; a.value = t; a.rows = 8; a.readOnly = true; const p = this.modal('Your result', 'Select the text to copy it.', [a], [[1, 'Done', true]]); a.select(); await p; } },
-  end(o, again) { this.done = true; if (o.win) { Sound.win(); } const k = 'stat.' + this.g.id, s = store.get(k) || { p: 0, w: 0 }; s.p++; store.set(k, s); this.banner(o, () => { this.clearEnd(); again(); }); this.at = performance.now(); this.restart = again; },
+  end(o, again) {
+    this.done = true; const two = this.opt.mode === 'two';
+    if (two && o.score !== undefined) { // one after the other: keep the first score and hand over, then compare
+      const [a, b] = this.g.sides, L = this.relay; L.push(o); if (L.length === 1) { Sound.good(); o = { title: `${a}: ${o.show}`, text: `Now it’s ${b}’s turn.`, next: `${b}’s turn` }; }
+      else { const [x, y] = L.map(q => q.score * (o.low ? -1 : 1)); this.relay = []; o = { title: x === y || L[0].show === L[1].show ? 'A tie!' : `${x > y ? a : b} wins!`, text: `${a} ${L[0].show}, ${b} ${L[1].show}.`, win: true }; Stage.party(); }
+    }
+    if (o.win) { Sound.win(); } if (!two) { const k = 'stat.' + this.g.id, s = store.get(k) || { p: 0, w: 0 }; s.p++; store.set(k, s); } this.banner(o, () => { this.clearEnd(); again(); }); this.at = performance.now(); this.restart = again; },
   clearEnd() { this.done = false; this.banner(null); this.tip(null); },
   time(sec = this.sec) { const s = Math.floor(sec); return `${s / 60 | 0}:${String(s % 60).padStart(2, '0')}`; },
   sunAt(x, y, z, r) { const s = Stage.sun; s.target.position.set(x, y, z); s.position.set(x - r * .6, y + r * 1.7, z + r * .8); const c = s.shadow.camera; if (c.right !== r * 1.3) { c.left = c.bottom = -r * 1.3; c.right = c.top = r * 1.3; c.near = .1; c.far = r * 5; c.updateProjectionMatrix(); } },
@@ -116,26 +125,26 @@ const G = {
     this.modal('Settings', '', this.pick(cards || !g ? op : op.filter(o => o.k !== 'cards' && o.k !== 'four'), { sound: b(Sound.on), shake: b(Sound.shake), top: b(ready && Stage.top), cards: Cfg.d.cards, four: b(Cfg.d.four), cb: b(Cfg.d.cb), fps: b(Cfg.d.fps) }), btns).then(v => { if (v) (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => { }); });
   },
   async setup() {
-    const g = this.g, op = g.opts || []; if (this.opt.mode === 'online' && !g.live) { if (!await this.ask('Leave the online game?', [[1, 'Leave'], [0, 'Keep playing']], Net.g && Net.g.st.every(Boolean) && !this.done ? 'You can’t come back to it after this.' : '')) return; Net.leave(); return this.fresh({}); } if (g.live) { this.clearEnd(); return this.open(g.id); }
+    const g = this.g, op = (g.opts || []).filter(o => !(this.duo && o.k === 'mode')); if (this.opt.mode === 'online' && !g.live) { if (!await this.ask('Leave the online game?', [[1, 'Leave'], [0, 'Keep playing']], Net.g && Net.g.st.every(Boolean) && !this.done ? 'You can’t come back to it after this.' : '')) return; Net.leave(); return this.fresh({}); } if (g.live && !op.length) { this.clearEnd(); return this.open(g.id, null, this.duo); }
     if (this.day) { if (await this.ask('Play an ordinary game?', [[1, 'Ordinary game'], [0, 'Stay here']], 'Today’s puzzle is saved, and there’s a new one tomorrow.')) location.hash = g.id; return; }
     if (!op.length) { if (this.done || this.hist.length < 2) return this.fresh({}); return (await this.ask('Start a new game?', [[1, 'New game'], [0, 'Keep playing']], 'This game will be lost.')) ? this.fresh({}) : 0; }
     const pick = { ...this.opt }, body = this.pick(op, pick, () => tog()), tog = () => body.forEach(f => { if (f.dataset.k === 'level') f.hidden = pick.mode !== 'cpu' && !!pick.mode; if (f.dataset.k === 'side') f.hidden = pick.mode === 'two'; }); tog();
-    if (await this.modal('New game', '', body, [[1, 'Start', true], [0, 'Cancel']])) pick.mode === 'online' ? Net.host(g.id, pick) : this.fresh(pick);
+    if (await this.modal('New game', '', body, [[1, 'Start', true], [0, 'Cancel']])) { if (g.live) { store.set(this.ok, pick); this.clearEnd(); return this.open(g.id, null, this.duo); } pick.mode === 'online' ? Net.host(g.id, pick) : this.fresh(pick); }
   },
-  fresh(opt) { if (this.rv) Look.end(true); this.stop(); this.opt = { ...this.defs(), ...opt }; this.sec = 0; this.done = false; this.vk = ''; if (ready) Stage.flip = false; store.set('opt.' + this.g.id, this.day ? store.get('opt.' + this.g.id) : this.opt.mode === 'online' ? { ...this.opt, mode: 'cpu' } : this.opt); const make = () => this.g.init(this.opt), S = this.day ? seeded('bengames ' + this.day + ' ' + this.g.id, make) : make(); this.reset(S); },
-  netStart() { this.stop(); this.day = null; this.opt = { ...this.defs(), ...Net.g.opt }; this.vk = ''; Stage.flip = false; this.done = false; this.reset(Net.g.S, true); if (Net.late) Net.askNew(); },
+  fresh(opt) { if (this.rv) Look.end(true); this.stop(); this.opt = { ...this.defs(), ...opt, ...(this.duo ? { mode: 'two' } : {}) }; this.sec = 0; this.done = false; this.vk = ''; if (ready) Stage.flip = false; store.set(this.ok, this.day ? store.get(this.ok) : this.opt.mode === 'online' ? { ...this.opt, mode: 'cpu' } : this.opt); const make = () => this.g.init(this.opt), S = this.day ? seeded('bengames ' + this.day + ' ' + this.g.id, make) : make(); this.reset(S); },
+  netStart() { this.stop(); this.day = null; this.duo = false; this.opt = { ...this.defs(), ...Net.g.opt }; this.vk = ''; Stage.flip = false; this.done = false; this.reset(Net.g.S, true); if (Net.late) Net.askNew(); },
   reset(S, quiet) { if (this.rv) Look.end(true); this.stop(); this.done = false; this.hist = [S]; this.i = 0; this.S = S; this.ui = {}; if (this.g.enter) this.g.enter(this); if (ready && Stage.objs.size) Stage.sync([], true); this.settle(!quiet); },
   defs() { return Object.fromEntries((this.g.opts || []).map(o => [o.k, o.def || o.choices[0][0]])); },
-  open(id, day) {
-    const g = BG.games.find(x => x.id === id); if (!g) return home(); if (Net.pending && !Net.want) Net.leave(); this.close(); this.S = null; this.g = g; this.day = day ? Day.key() : null; this.lb = null; this.bs = null; this.st = null; this.vk = ''; this.keep = {}; this.fk = null; this.done = false; this.opt = {}; this.banner(null); $('#tip').hidden = true;
-    document.title = g.name + ' – BenGames'; $('#menu').hidden = true; $('#play').hidden = false; $('#play').style.setProperty('--c', g.color); document.body.classList.add('playing'); $('#gname').textContent = g.name; if (this.day) $('#gname').append(el('small', '', 'Daily puzzle')); store.set('last', id); scrollTo(0, 0); $('#extra').replaceChildren(); [0, 1].forEach(i => { $('#seat' + i).hidden = true; $('#seat' + i).dataset.sig = ''; });
+  open(id, day, duo) {
+    const g = BG.games.find(x => x.id === id); if (!g) return home(); if (Net.pending && !Net.want) Net.leave(); this.close(); this.S = null; this.g = g; this.day = day ? Day.key() : null; this.duo = !!duo && twoUp(g); this.relay = []; this.lb = null; this.bs = null; this.st = null; this.vk = ''; this.keep = {}; this.fk = null; this.done = false; this.opt = {}; this.banner(null); $('#tip').hidden = true;
+    document.title = g.name + ' – BenGames'; $('#menu').hidden = true; $('#play').hidden = false; $('#play').style.setProperty('--c', g.color); document.body.classList.add('playing'); $('#gname').textContent = g.name; if (this.day || this.duo) $('#gname').append(el('small', '', this.day ? 'Daily puzzle' : 'Two players')); store.set('last', id); scrollTo(0, 0); $('#extra').replaceChildren(); [0, 1].forEach(i => { $('#seat' + i).hidden = true; $('#seat' + i).dataset.sig = ''; });
     if (!ready) { this.status(ready === null ? 'Loading…' : 'This browser can’t show 3D graphics. Try another browser or turn on hardware acceleration.'); return; }
     Stage.place($('#stage')); Stage.clear(); if (g.live) Stage.bg = g.color; Sound.kind = g.snd || ''; this.portrait = upright();
-    if (g.live) { Stage.setView({ tilt: g.tilt || 55, ...(this.portrait && g.tall || g.view) }); this.h = g.mount(this); Stage.frame = dt => !document.hidden && !$('#dlg').open && this.h.frame(dt); this.hud(); return; }
+    if (g.live) { this.opt = { ...this.defs(), ...(store.get(this.ok) || (this.duo && g.small)), ...(this.duo ? { mode: 'two' } : {}) }; Stage.setView({ tilt: g.tilt || 55, ...(this.portrait && g.tall || g.view) }); this.h = g.mount(this); Stage.frame = dt => !document.hidden && !$('#dlg').open && this.h.frame(dt); this.hud(); return; }
     if (g.seats) this.hudSpace();
     if (Net.want && Net.g && Net.g.id === id) { Net.want = false; return this.netStart(); } Net.want = false;
     const s = store.get(this.slot); if (s && s.hist && s.hist.length && (!this.day || s.day === this.day)) { try { this.opt = { ...this.defs(), ...s.opt }; this.hist = s.hist; this.i = Math.min(s.i, s.hist.length - 1); this.S = this.hist[this.i]; this.sec = s.sec || 0; this.ui = {}; if (g.enter) g.enter(this); this.done = !!s.over; this.settle(); return; } catch (e) { console.error(e); } }
-    this.fresh(this.day ? g.daily || {} : store.get('opt.' + id) || {}); if (g.tip && Cfg.d.tips && !store.get('seen.' + id)) this.tip(g.tip);
+    this.fresh(this.day ? g.daily || {} : store.get(this.ok) || (this.duo && g.small) || {}); if (g.tip && Cfg.d.tips && !store.get('seen.' + id)) this.tip(g.tip);
   },
   // what the table should look like under these things: how high its top is, and which board rests on it
   floor(items) { const g = this.g; let y = 0, rest = null, big = 12; for (const it of items) { const f = BASE[it.m]; if (!f) continue; const s = it.s || 1, [w, d, b] = f(it.a || []), p = it.p || [0, 0, 0]; y = Math.min(y, p[1] + b * s); if (w * d * s * s > big) { big = w * d * s * s; rest = [p[0], p[2], w * s / 2, d * s / 2]; } } Stage.set({ c: g.color, kind: g.cards || g.felt ? 'felt' : 'wood', y: y - .012, rest, ...g.table }); },
@@ -195,21 +204,28 @@ function bindStage(cv) {
   cv.style.touchAction = 'none';
   // forget every finger: used when a game closes or the page loses focus, where a lift can go unseen
   G.letgo = quiet => { if (d) { clearTimeout(d.lp); if (d.keys && !quiet && G.S && !live()) { G.ui = {}; G.draw(); } } d = pin = null; Stage.held = false; on.clear(); };
+  const slack = () => G.touch && (G.duo || KIDS.includes(G.g.id)) ? 22 : 9; // small fingers slide a little
+  const hit = it => { if (!it || G.done || G.busy || !G.g.tap || performance.now() < (G.quiet || 0) || (G.g.rest && !G.g.rest(G.S, G))) return; G.g.tap(G.S, it.pick, G); };
+  // tapping the picture starts another go, but not with two people or a small child still tapping: they get to see who won, and use the button
+  const onward = () => G.opt.mode !== 'two' && G.g.id !== 'balloons' && performance.now() - G.at > 700 && G.restart, more = () => { if (onward()) { G.clearEnd(); G.restart(); } };
+  const many = () => live() && G.h && G.h.multi; // games for two people at one screen hear every finger
   cv.addEventListener('pointerdown', e => {
+    if (many()) { G.touch = e.pointerType === 'touch'; cv.focus({ preventScroll: true }); if (G.done) return more(); try { cv.setPointerCapture(e.pointerId); } catch { } G.h.down(e.clientX, e.clientY, e.pointerId, e.pointerType); return; }
     if (!G.g) return; if (e.isPrimary) { if (d) clearTimeout(d.lp); d = pin = null; on.clear(); } on.set(e.pointerId, { x: e.clientX, y: e.clientY }); G.touch = e.pointerType === 'touch';
-    if (on.size === 2 && !live()) { if (d) { clearTimeout(d.lp); if (d.keys) { G.ui = {}; G.draw(); } d = null; } pin = span(); return; } // two fingers zoom
-    if (!e.isPrimary) return; try { cv.setPointerCapture(e.pointerId); } catch { } cv.focus({ preventScroll: true }); G.fk = null; Stage.mark(null);
+    if (on.size === 2 && !live()) { if (d) { clearTimeout(d.lp); if (d.keys) { G.ui = {}; G.draw(); } d = null; } pin = { ...span(), id: e.pointerId, t: performance.now(), it: Stage.pickAt(e.clientX, e.clientY) }; return; } // two fingers zoom, but a tap beside a resting finger is still a tap
+    if (!e.isPrimary && !(live() ? G.h && G.h.any : on.size < 2)) return; try { cv.setPointerCapture(e.pointerId); } catch { } cv.focus({ preventScroll: true }); G.fk = null; Stage.mark(null);
     d = { id: e.pointerId, x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, b: e.button, mv: false };
-    if (live()) { if (G.done) { if (performance.now() - G.at > 700 && G.restart) { G.clearEnd(); G.restart(); } d = null; return; } d.cap = G.h.down && G.h.down(e.clientX, e.clientY); return; }
+    if (live()) { if (G.done) { d = null; return more(); } d.cap = G.h.down && G.h.down(e.clientX, e.clientY); return; }
     d.it = Stage.pickAt(e.clientX, e.clientY);
     if (d.it && G.g.alt && e.button === 0) d.lp = setTimeout(() => { if (d && !d.mv && !G.busy && !G.done && G.g && G.g.alt) { d.used = true; Sound.buzz(15); G.g.alt(G.S, d.it.pick, G); } }, 380);
   });
   cv.addEventListener('pointermove', e => {
+    if (many()) { if (G.h.move) G.h.move(e.clientX, e.clientY, e.pointerId, e.pointerType); return; }
     if (on.has(e.pointerId)) on.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (pin && on.size >= 2) { const s = span(); Stage.pan(s.x - pin.x, s.y - pin.y); if (pin.d > 10) Stage.zoomAt(s.d / pin.d, s.x, s.y); pin = s; return; }
+    if (pin && on.size >= 2) { const s = span(); if (pin.id !== undefined) { if (Math.abs(s.d - pin.d) < 24 && Math.hypot(s.x - pin.x, s.y - pin.y) < 18) return; pin = s; return; } Stage.pan(s.x - pin.x, s.y - pin.y); if (pin.d > 10) Stage.zoomAt(s.d / pin.d, s.x, s.y); pin = s; return; }
     if (!d || e.pointerId !== d.id) return; const x = e.clientX, y = e.clientY;
     if (live()) { if (d.cap) G.h.move && G.h.move(x, y); else Stage.orbit(x - d.lx, y - d.ly); d.lx = x; d.ly = y; return; }
-    if (!d.mv && Math.hypot(x - d.x, y - d.y) > 9) {
+    if (!d.mv && Math.hypot(x - d.x, y - d.y) > slack()) {
       d.mv = true; clearTimeout(d.lp); if (d.used) return;
       const can = d.it && !G.busy && !G.done && G.g.grab && (!G.g.rest || G.g.rest(G.S, G)) && G.g.grab(G.S, d.it.pick, G);
       if (can) { G.ui = {}; G.g.tap(G.S, d.it.pick, G); Stage.settle(); d.keys = can; const p = Stage.planeAt(d.x, d.y, .5); d.h = (p ? [...can, ...can.map(k => 'lit' + k)] : []).map(k => { const o = Stage.objs.get(k); return o && { o, p: o.o.position.clone().sub(p) }; }).filter(Boolean); }
@@ -221,12 +237,12 @@ function bindStage(cv) {
     else if (d.mv && !d.used) Stage.zoom > 1 ? Stage.pan(x - d.lx, y - d.ly) : Stage.orbit(x - d.lx, y - d.ly); d.lx = x; d.ly = y;
   });
   const up = e => {
-    on.delete(e.pointerId); if (pin) { if (!on.size) pin = null; return; }
+    if (many()) { if (G.h.up) G.h.up(e.pointerId); return; }
+    on.delete(e.pointerId); if (pin) { const p = pin; if (!on.size) pin = null; if (e.pointerId === p.id && e.type === 'pointerup' && performance.now() - p.t < 700 && G.g && !live()) hit(p.it); return; }
     if (!d || e.pointerId !== d.id) return; const q = d; d = null; Stage.held = false; clearTimeout(q.lp); if (live()) { if (G.h && G.h.up) G.h.up(); return; } if (q.used || !G.g) return;
     if (q.keys && G.g.fling && e.type === 'pointerup') { const dx = e.clientX - q.x, dy = e.clientY - q.y; G.ui = {}; if (Math.hypot(dx, dy) > 14) G.g.fling(q.it.pick, Math.abs(dx) > Math.abs(dy) ? Math.sign(dx) : Math.sign(dy) * 8, G); else G.draw(); return; }
     if (q.keys) { const n = G.S, t = e.type === 'pointerup' && Stage.pickAt(e.clientX, e.clientY, q.keys); if (t && JSON.stringify(t.pick) !== JSON.stringify(q.it.pick)) G.g.tap(G.S, t.pick, G); if (G.S === n && !G.busy) { G.ui = {}; G.draw(); } return; }
-    if (q.mv || e.type !== 'pointerup' || !q.it || G.done || G.busy) return; if (G.g.rest && !G.g.rest(G.S, G)) return;
-    if (q.b === 2) return; G.g.tap && G.g.tap(G.S, q.it.pick, G);
+    if (q.mv || e.type !== 'pointerup' || q.b === 2) return; hit(q.it);
   };
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
   cv.addEventListener('wheel', e => { if (!G.g || G.g.live) return; e.preventDefault(); Stage.zoomAt(Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .0016)), e.clientX, e.clientY); }, { passive: false });
@@ -242,7 +258,7 @@ addEventListener('keydown', e => {
   if (!G.g || !ready || $('#dlg').open) return; G.touch = false; const g = G.g, btn = e.target.closest && e.target.closest('button,a');
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); return G.undo(e.shiftKey ? 1 : -1); } if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (btn && (e.key === 'Enter' || e.key === ' ')) return;
-  if (g.live) { if (G.done) { if ((e.code === 'Space' || e.key === 'Enter') && !e.repeat && performance.now() - G.at > 700) { e.preventDefault(); G.clearEnd(); G.restart(); } return; } if (G.h && G.h.key && !(e.repeat && e.code === 'Space') && G.h.key(e.code, true)) e.preventDefault(); return; }
+  if (g.live) { if (G.done) { if ((e.code === 'Space' || e.key === 'Enter') && !e.repeat && performance.now() - G.at > (G.opt.mode === 'two' ? 3000 : 700)) { e.preventDefault(); G.clearEnd(); G.restart(); } return; } if (G.h && G.h.key && !(e.repeat && e.code === 'Space') && G.h.key(e.code, true)) e.preventDefault(); return; }
   if (G.rv) { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (d) { e.preventDefault(); Look.go(G.rv.j + d); } else if (e.key === 'Escape') Look.end(); return; }
   if (G.done) return; if (g.keydown && !G.busy && g.keydown(e, G)) return e.preventDefault();
   if (DIR[e.key]) { e.preventDefault(); return walk(DIR[e.key]); } if (e.key === 'Escape') { G.ui = {}; return G.draw(); }
@@ -254,18 +270,22 @@ addEventListener('blur', release); document.addEventListener('visibilitychange',
 setInterval(() => { if (G.g && G.g.clock && !G.done && !document.hidden && G.S && G.S.m && !$('#dlg').open) { G.sec++; G.hud(); if (G.sec % 5 === 0) G.save(); } }, 1000);
 
 /* Menu */
-let filter = 'all';
+let filter = 'all', words = '';
+const link = g => '#' + (filter === 'two' || filter === 'kids' ? twoUp(g) ? 'two-' : '' : '') + g.id;
+const shown = () => { const like = store.get('liked') || [], w = words.toLowerCase().trim().split(/\s+/).filter(Boolean), L = BG.games.filter(g => (filter === 'all' || g.group === filter || (filter === 'two' && twoUp(g)) || (filter === 'kids' && KIDS.includes(g.id)) || (filter === 'liked' && like.includes(g.id))) && w.every(x => (g.name + ' ' + (g.tag || '') + ' ' + g.blurb).toLowerCase().includes(x))); return filter === 'kids' ? L.sort((a, b) => KIDS.indexOf(a.id) - KIDS.indexOf(b.id)) : L; };
 const el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; };
 const lapTime = b => `${b / 60 | 0}:${(b % 60).toFixed(1).padStart(4, '0')}`;
 function tile(g, href, note, line) { const a = el('a'), im = el('img'), b = el('b', '', g.name); a.href = href; a.style.setProperty('--c', g.color); im.src = `thumbs/${g.id}.jpg`; im.alt = ''; im.width = 480; im.height = 360; im.loading = 'lazy'; a.append(im, b); if (line) a.append(el('span', '', line)); if (note) a.append(el('i', '', note)); return a; }
-const saved = g => { const v = !g.live && store.get('game.' + g.id); return v && !v.over && v.hist && (v.hist.length > 1 || v.i > 0 || (g.id === 'backgammon' && v.at)) ? v : null; };
+const saved = (g, two) => { const v = !g.live && store.get('game.' + g.id + (two ? '.two' : '')); return v && !v.over && v.hist && (v.hist.length > 1 || v.i > 0 || (g.id === 'backgammon' && v.at)) ? v : null; };
 function cards() {
   // games you were in the middle of, latest first
-  const mid = BG.games.map(g => [g, saved(g)]).filter(x => x[1]).sort((a, b) => (b[1].at || 0) - (a[1].at || 0)).slice(0, 8), online = Net.g || (Net.saved() || {}).g; $('#resume').hidden = !mid.length;
-  $('#resume .row').replaceChildren(...mid.map(([g, v]) => { let t = ''; try { t = v.opt && (g.opts || []).some(o => o.k === 'level') ? (v.opt.mode === 'two' ? 'Two players' : `Computer, ${v.opt.level || 'medium'}`) : g.say(v.hist[v.i], { time: () => G.time(v.sec || 0), opt: v.opt || {}, me: 0 }); } catch { } return tile(g, '#' + g.id, '', t); }));
+  const mid = BG.games.flatMap(g => [[g, saved(g), ''], [g, saved(g, true), 'two-']]).filter(x => x[1]).sort((a, b) => (b[1].at || 0) - (a[1].at || 0)).slice(0, 8), online = Net.g || (Net.saved() || {}).g; $('#resume').hidden = !mid.length;
+  $('#resume .row').replaceChildren(...mid.map(([g, v, two]) => { let t = ''; try { t = v.opt && (g.opts || []).some(o => o.k === 'level') ? (v.opt.mode === 'two' ? 'Two players' : `Computer, ${v.opt.level || 'medium'}`) : g.say(v.hist[v.i], { time: () => G.time(v.sec || 0), opt: v.opt || {}, me: 0 }); } catch { } return tile(g, '#' + two + g.id, '', two ? 'Two players' : t); }));
+  $('#duo .row').replaceChildren(...[...KIDS, ...BG.games.filter(g => twoUp(g) && !KIDS.includes(g.id)).map(g => g.id)].map(id => { const g = BG.games.find(x => x.id === id); return tile(g, '#two-' + id, KIDS.includes(id) ? 'Easy to learn' : '', g.tag); }));
   // today's puzzles
   const now = Day.today(), n = Day.streak(); $('#streak').textContent = n > 1 ? `${n} days in a row.` : ''; $('#daily').replaceChildren(...DAILY.map(id => { const g = BG.games.find(x => x.id === id), r = now[id], s = store.get(`game.${id}.day`), part = s && s.day === Day.key() && !s.over && s.hist.length > 1; const a = tile(g, '#daily-' + id, '', r ? 'Done' + (r.note ? ', ' + r.note : '') : part ? 'In progress' : 'Play today’s'); if (r) a.classList.add('ok'); return a; }));
-  $('#games').replaceChildren(...BG.games.filter(g => filter === 'all' || g.group === filter).map(g => { const s = store.get('stat.' + g.id), b = store.get('best.' + g.id), a = tile(g, '#' + g.id, saved(g) ? 'In progress' : g.badge ? g.badge() : g.live || g.high ? (b ? 'Best ' + (g.id === 'thrust' ? lapTime(b) : b) : '') : s && s.w ? `Won ${s.w} of ${s.p}` : ''); a.append(el('span', 'long', g.blurb), el('span', 'short', g.tag || '')); if (s && s.lv && Object.values(s.lv).some(x => x.w)) { const e = el('em', '', ...Object.keys(LEVELS).map(l => el('u', s.lv[l] && s.lv[l].w ? 'y' : ''))); e.title = 'Computer beaten on ' + Object.keys(LEVELS).filter(l => s.lv[l] && s.lv[l].w).join(', '); a.append(e); } return a; }));
+  const like = store.get('liked') || []; if (filter === 'liked' && !like.length) filter = 'all'; const list = shown(); $('#filter [data-f=liked]').hidden = !like.length; $('#none').hidden = !!list.length; $('#lucky').disabled = !list.length;
+  $('#games').replaceChildren(...list.map(g => { const s = store.get('stat.' + g.id), b = store.get('best.' + g.id), a = tile(g, link(g), saved(g, link(g).startsWith('#two-')) ? 'In progress' : g.badge ? g.badge() : g.live || g.high ? (b ? 'Best ' + (g.id === 'thrust' ? lapTime(b) : b) : '') : s && s.w ? `Won ${s.w} of ${s.p}` : ''); a.append(el('span', 'long', g.blurb), el('span', 'short', g.tag || '')); if (s && s.lv && Object.values(s.lv).some(x => x.w)) { const e = el('em', '', ...Object.keys(LEVELS).map(l => el('u', s.lv[l] && s.lv[l].w ? 'y' : ''))); e.title = 'Computer beaten on ' + Object.keys(LEVELS).filter(l => s.lv[l] && s.lv[l].w).join(', '); a.append(e); } const h = el('button', 'heart', '♥'), on = like.includes(g.id); h.type = 'button'; h.setAttribute('aria-pressed', on); h.setAttribute('aria-label', `${on ? 'Remove' : 'Add'} ${g.name} ${on ? 'from' : 'to'} favourites`); h.onclick = () => { const l = store.get('liked') || []; store.set('liked', l.includes(g.id) ? l.filter(x => x !== g.id) : [...l, g.id]); cards(); const again = $(`#games [data-h="${g.id}"]`); if (again) again.focus(); }; h.dataset.h = g.id; return el('div', 'tile', a, h); }));
   document.querySelectorAll('#filter button').forEach(b => b.setAttribute('aria-pressed', b.dataset.f === filter)); $('#cont').hidden = !online;
   if (online) { const c = $('#cont'); c.textContent = 'Back to online ' + BG.games.find(g => g.id === online.id).name; c.onclick = () => { if (Net.g) Net.show(); else { c.textContent = 'Connecting…'; Net.resume(Net.saved()).then(home1); } }; }
 }
@@ -303,9 +323,10 @@ function hero() {
 }
 function home() { G.close(); document.title = 'BenGames'; $('#play').hidden = true; $('#menu').hidden = false; document.body.classList.remove('playing'); cards(); hero(); }
 const home1 = () => { if (!G.g && !$('#menu').hidden && !Net.g) home(); };
-function route() { const h = location.hash.slice(1), id = h.replace(/^daily-/, ''), day = id !== h; if (BG.games.some(g => g.id === id) && (!day || DAILY.includes(id))) G.open(id, day); else home(); }
+function route() { const h = location.hash.slice(1), id = h.replace(/^(daily|two)-/, ''), day = h.startsWith('daily-'), two = h.startsWith('two-'); if (BG.games.some(g => g.id === id) && (!day || DAILY.includes(id))) G.open(id, day, two); else home(); }
 {
   $('#filter').onclick = e => { const f = e.target.dataset.f; if (f) { filter = f; cards(); } };
+  $('#find').oninput = e => { words = e.target.value; cards(); }; $('#find').onkeydown = e => { if (e.key === 'Enter') { const g = shown()[0]; if (g) location.hash = link(g); } }; $('#lucky').onclick = () => { const L = shown(); if (L.length) location.hash = link(L[rnd(L.length)]); };
   $('#online').onclick = () => Net.dialog(); $('#rec').onclick = () => Rec.open(); $('#set0').onclick = $('#set').onclick = () => G.settings();
   $('#undo').onclick = () => G.undo(-1); $('#redo').onclick = () => G.undo(1); $('#new').onclick = () => { if (ready) G.setup(); }; $('#how').onclick = () => G.rules();
   document.querySelectorAll('.lv').forEach(b => { b.onclick = () => G.level(); }); $('#tip button').onclick = () => G.tip(null); $('#fit').onclick = () => Stage.whole();

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>BenGames</title>
-<meta name="claude:search" content="BenGames is a collection of 29 games in 3D: chess, chess puzzles, checkers, four in a row, Reversi, backgammon, Mancala, Go, Gomoku, cribbage, thirty-one, Klondike, Spider, Free Cell, Mahjong, Sudoku, word games, 2048, gem matching, Minesweeper, a memory game, Game of Life and arcade games. Play the computer at four levels, someone beside you or a friend online. There are daily puzzles, hints, saved games and undo. A colourful board game, card game and arcade site for phones and computers.">
+<meta name="claude:search" content="BenGames is a collection of 36 games in 3D: chess, chess puzzles, checkers, four in a row, snakes and ladders, air hockey, bowling, balloon popping, dots and boxes, Reversi, backgammon, Mancala, Go, Gomoku, cribbage, thirty-one, Klondike, Spider, Free Cell, Mahjong, Sudoku, word games, 2048, gem matching, Minesweeper, a memory game, Game of Life and arcade games. Play the computer at four levels, someone beside you or a friend online. Many games are for two people sharing one screen, some of them for small children. Daily puzzles, hints, saved games. A colourful board, card and arcade site.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="preload" href="fonts/titan-one.woff2" as="font" type="font/woff2" crossorigin>
 <script id="three" async src="three.min.js"></script>
@@ -42,16 +42,21 @@ button{font:800 16px/1 Nunito,system-ui,sans-serif;min-height:44px;padding:0 16p
 #filter{display:flex;gap:8px;margin-top:14px;padding-bottom:14px;overflow-x:auto;scrollbar-width:none}#filter button{background:var(--tint);flex:none}#filter button[aria-pressed=true]{background:var(--red);color:#fff}
 #menu a em{display:flex;gap:4px;position:absolute;right:12px;bottom:14px}#menu a em u{width:9px;height:9px;border-radius:50%;background:#ffffff45}#menu a em u.y{background:#ffcf3f}
 #games{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:18px;padding:0 var(--side) 40px}.short{display:none}
+.tile{position:relative;display:flex}.tile a{flex:1}#menu .heart{position:absolute;top:4px;right:4px;width:44px;height:44px;padding:0;color:#fffc;font-size:25px;line-height:1;text-shadow:0 1px 5px #000c,0 0 2px #0009}#menu .heart[aria-pressed=true]{color:#ff5a4a;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 2px #fff}
+#pick{display:flex;flex-wrap:wrap;gap:8px 14px;margin-top:14px}#pick #filter{margin:0;padding:0;max-width:100%}#find{flex:1 1 200px;max-width:280px;min-height:44px;padding:0 16px;border:2px solid var(--tint);border-radius:14px;background:var(--box);color:inherit;font:700 16px Nunito,sans-serif}#lucky{background:#ffcf3f;color:#2a1712;flex:none}#none{padding:0 var(--side) 30px;margin:0;font-weight:700}#all{padding-bottom:16px}
+footer a{color:inherit}
 footer{padding:4px var(--side) 40px;color:var(--soft);font-size:14px;max-width:80ch}
 @media(max-width:1050px){#daily{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:760px){#daily{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:640px){#top{grid-template-columns:1fr}#top>div:first-child{padding:max(22px,env(safe-area-inset-top)) var(--side) 0}#top h1{font-size:44px}#top p{margin:8px 0 14px;font-size:17px}#hero{height:44vw}.band{padding-top:22px}.band h2{font-size:23px}#filter button{padding:0 13px}#games{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}#menu #games b{font-size:17px;padding:4px 12px 2px}#menu #games span{padding:0 12px;font-size:14px}#menu #games .long{display:none}.short{display:block}#menu #games a{padding-bottom:12px}.row a{flex-basis:152px}.row{gap:12px}#daily{gap:12px}#menu #daily b{font-size:16px;padding:0 12px}#menu #daily span{padding:0 12px;font-size:14px}#menu #daily a{min-height:82px}#menu #daily img{width:50%}#menu #daily i{padding:5px 8px;top:8px;right:8px;font-size:13px}}
 </style>
 <header id="top"><div><h1>BenGames</h1><p>Games in 3D. Play the computer, someone beside you or a friend online.</p><div class="go"><button id="cont" hidden></button><button id="online">Play online</button><button id="rec">Your record</button><button id="set0">Settings</button></div></div><div id="hero"></div></header>
 <section class="band" id="resume" hidden><h2>Keep playing</h2><div class="row"></div></section>
+<section class="band" id="duo"><h2>Play together, here</h2><p>Two people, one screen. The first ones suit small children.</p><div class="row"></div></section>
 <section class="band"><h2>Today’s puzzles</h2><p>The same for everyone, until midnight. <b id="streak"></b></p><div id="daily"></div></section>
-<section class="band"><h2>All games</h2><nav id="filter" aria-label="Filter games"><button data-f="all">Everything</button><button data-f="duo">Versus</button><button data-f="solo">Solo</button><button data-f="action">Action</button></nav></section>
+<section class="band" id="all"><h2>All games</h2><div id="pick"><input id="find" type="search" placeholder="Find a game" aria-label="Find a game" autocomplete="off" spellcheck="false"><button id="lucky">Surprise me</button><nav id="filter" aria-label="Filter games"><button data-f="all">Everything</button><button data-f="liked" hidden>Favourites</button><button data-f="two">Two on one screen</button><button data-f="kids">Little ones</button><button data-f="duo">Versus</button><button data-f="solo">Solo</button><button data-f="action">Action</button></nav></div></section>
+<p id="none" hidden>No game matches that. Try another word.</p>
 <div id="games"></div>
-<footer>Games save themselves in this browser. Word lists come from SCOWL, copyright Kevin Atkinson. Inspired by AlexGames, by Alex Barry.</footer>
+<footer>Games save themselves in this browser. Word lists come from SCOWL, copyright Kevin Atkinson. Inspired by AlexGames, by Alex Barry. The game finder, favourites and surprise button follow ideas in <a href="https://claude.ai/artifact/S1seVCAsRr39XuXXr9zfck" target="_blank" rel="noopener">ABCGames</a>, Conor’s much bigger collection that grew from this one.</footer>
 </main>
 
 <section id="play" hidden>
@@ -61,7 +66,7 @@ footer{padding:4px var(--side) 40px;color:var(--soft);font-size:14px;max-width:8
 #bar button,#tools button{background:#ffffff26}#bar button:hover,#tools button:hover:not(:disabled){background:#ffffff40}#play svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;flex:none}
 #mid{flex:1;min-height:0;position:relative;display:flex;flex-direction:column}#stage{flex:1;min-height:0;position:relative;overflow:hidden}
 .seat{pointer-events:none;display:flex;align-items:center;gap:8px;padding:0 16px;min-height:44px;font-weight:700;font-size:15px}.seat i{width:22px;height:22px;border-radius:50%;flex:none;box-shadow:inset 0 -3px 0 #0003,0 0 0 2px #ffffff40}.seat b{font-size:17px}.seat.on i{box-shadow:inset 0 -3px 0 #0003,0 0 0 3px #ffcf3f}
-.seat .lv{pointer-events:auto;min-height:32px;padding:0 10px;font-size:14px;border-radius:9px;background:#ffffff26}.seat .cap{display:flex;flex-wrap:wrap;height:20px;overflow:hidden}#play .cap svg{width:19px;height:20px;margin-right:-7px;fill:currentColor;stroke:#ffffff70;stroke-width:1;paint-order:stroke}.seat em{font-style:normal;opacity:.92;white-space:nowrap}.seat strong{margin-left:auto;font:400 26px/1 "Titan One","Arial Black",sans-serif}
+.seat .lv{pointer-events:auto;min-height:32px;padding:0 10px;font-size:14px;border-radius:9px;background:#ffffff26}.seat .cap{display:flex;flex-wrap:wrap;height:20px;overflow:hidden}#play .cap svg{width:19px;height:20px;margin-right:-7px;fill:currentColor;stroke:#ffffff70;stroke-width:1;paint-order:stroke}.pair .seat{border-radius:14px}.pair .seat.on{background:#fff;color:#2a1712}.pair .seat.on i{width:28px;height:28px;box-shadow:inset 0 -3px 0 #0003,0 0 0 3px #2a171226}.seat em{font-style:normal;opacity:.92;white-space:nowrap}.seat strong{margin-left:auto;font:400 26px/1 "Titan One","Arial Black",sans-serif}
 .think #seat1.on i{animation:pulse 1s infinite alternate}@keyframes pulse{to{box-shadow:inset 0 -3px 0 #0003,0 0 0 7px #ffcf3f80}}
 @media(min-aspect-ratio:4/5){.seat{position:absolute;left:12px;z-index:2;max-width:min(24vw,280px);flex-wrap:wrap;background:#0000002e;border-radius:14px;padding:10px 14px;gap:6px 8px}#seat1{top:12px}#seat0{bottom:12px}.seat strong{margin-left:4px}}
 #big{position:absolute;left:0;right:0;top:2px;text-align:center;font:400 54px/1.1 "Titan One","Arial Black",sans-serif;pointer-events:none;text-shadow:0 3px 0 #0003;z-index:1}#map{position:absolute;right:10px;top:8px;width:110px;height:110px;pointer-events:none;z-index:1}
@@ -116,17 +121,20 @@ fieldset span{display:flex;align-items:center;min-height:44px;padding:0 15px;bor
 <script src="core.js"></script>
 <script src="engine.js"></script>
 <script src="kit.js"></script>
+<script src="kit2.js"></script>
 <script src="words.js"></script>
 <script src="mind.js"></script>
 <script src="bgnet.js"></script>
 <script src="boards.js"></script>
 <script src="cards.js"></script>
 <script src="extras.js"></script>
+<script src="kids.js"></script>
 <script src="chesspuzzles.js"></script>
 <script src="tactics.js"></script>
 <script src="tiles.js"></script>
 <script src="puzzles.js"></script>
 <script src="action.js"></script>
+<script src="party.js"></script>
 <script src="net.js"></script>
 <script src="app.js"></script>
 </body>
