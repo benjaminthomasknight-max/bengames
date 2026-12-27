@@ -92,7 +92,7 @@ const G = {
   banner(r, again) {
     $('#look').hidden = true; const b = $('#result'); b.hidden = !r; $('#back2').hidden = !(r && this.g.rate && this.hist.length > 4); $('#status').hidden = !!r; if (!r) return; $('#rt').textContent = r.title; const net = this.opt.mode === 'online'; $('#rx').textContent = r.text + (this.g.live || net ? '' : this.record());
     const a = $('#again'), o = $('#other'); a.textContent = r.next || (this.day ? 'Copy result' : this.g.next || 'Play again'); a.onclick = again || (this.day ? () => this.brag() : net ? () => Net.rematch() : () => this.fresh(this.opt)); o.hidden = true;
-    if (this.day) { o.hidden = false; o.textContent = 'More puzzles'; o.onclick = () => { location.hash = ''; }; }
+    if (this.day) { o.hidden = false; o.textContent = 'More puzzles'; o.onclick = leave; }
     else if (this.ranked && !again) { const L = Object.keys(LEVELS), i = L.indexOf(this.opt.level), j = r.win ? i + 1 : r.win === false ? i - 1 : -1; if (L[j]) { o.hidden = false; o.textContent = 'Try ' + LEVELS[L[j]].toLowerCase(); o.onclick = () => this.fresh({ ...this.opt, level: L[j] }); } }
     $('#live').textContent = r.title + ' ' + r.text;
   },
@@ -310,7 +310,7 @@ const Rec = {
     if (v === 2) { const a = document.createElement('textarea'); a.id = 'copy'; a.rows = 6; a.setAttribute('aria-label', 'Backup text'); const p = G.modal('Restore a backup', 'Paste the text you copied on the other device. Nothing you’ve already done here is lost.', [a], [[1, 'Restore', true], [0, 'Cancel']]); a.focus(); if (await p) { const ok = this.unpack(a.value); await G.tell(ok ? 'Restored' : 'That didn’t work', ok ? 'Your record is up to date on this device.' : 'The text isn’t a BenGames backup, or part of it is missing.'); if (ok) cards(); } }
   }
 };
-let eye = null; // watches whether the picture at the top is on screen
+let routed = false, eye = null; // watches whether the picture at the top is on screen
 function hero() {
   if (!ready) return; Stage.place($('#hero')); Stage.clear(); Stage.bg = '#e2462c'; const w = Stage.cam.aspect; Stage.setView(w < 1.3 ? { w: 8.6, h: 5, y: 2.1, tilt: 24, cz: .3 } : { w: 11.5, h: 4.4, y: 2, tilt: 24 });
   Stage.sync([
@@ -323,7 +323,10 @@ function hero() {
 }
 function home() { G.close(); document.title = 'BenGames'; $('#play').hidden = true; $('#menu').hidden = false; document.body.classList.remove('playing'); cards(); hero(); }
 const home1 = () => { if (!G.g && !$('#menu').hidden && !Net.g) home(); };
-function route() { const h = location.hash.slice(1), id = h.replace(/^(daily|two)-/, ''), day = h.startsWith('daily-'), two = h.startsWith('two-'); if (BG.games.some(g => g.id === id) && (!day || DAILY.includes(id))) G.open(id, day, two); else home(); }
+// Back to the menu without leaving the game behind in the history, so the phone's own back gesture doesn't open it again
+const installed = () => matchMedia('(display-mode:fullscreen),(display-mode:standalone)').matches && window === window.top;
+function leave() { if (!location.hash) return home(); if (installed() && history.state && history.state.menu) history.back(); else location.replace('#'); }
+function route() { if (installed() && location.hash && !$('#menu').hidden && history.length > 1 && !history.state && routed) history.replaceState({ menu: 1 }, ''); routed = true; const h = location.hash.slice(1), id = h.replace(/^(daily|two)-/, ''), day = h.startsWith('daily-'), two = h.startsWith('two-'); if (BG.games.some(g => g.id === id) && (!day || DAILY.includes(id))) G.open(id, day, two); else home(); }
 {
   $('#filter').onclick = e => { const f = e.target.dataset.f; if (f) { filter = f; cards(); } };
   $('#find').oninput = e => { words = e.target.value; cards(); }; $('#find').onkeydown = e => { if (e.key === 'Enter') { const g = shown()[0]; if (g) location.hash = link(g); } }; $('#lucky').onclick = () => { const L = shown(); if (L.length) location.hash = link(L[rnd(L.length)]); };
@@ -332,7 +335,7 @@ function route() { const h = location.hash.slice(1), id = h.replace(/^(daily|two
   document.querySelectorAll('.lv').forEach(b => { b.onclick = () => G.level(); }); $('#tip button').onclick = () => G.tip(null); $('#fit').onclick = () => Stage.whole();
   $('#back2').onclick = () => Look.start(); $('#lx').onclick = () => Look.end(); $('#lp').onclick = () => Look.resume(); $('#lm').onclick = () => { const k = Look.next(); if (k >= 0) Look.go(k); }; document.querySelectorAll('#lb [data-j]').forEach(b => { b.onclick = () => Look.go(G.rv.j + +b.dataset.j); });
   { const lg = $('#lg'), at = e => { const r = lg.getBoundingClientRect(), n = G.rv.H.length - 1, j = Math.round(Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * n); if (j !== G.rv.j) Look.go(j); }; lg.onpointerdown = e => { lg.setPointerCapture(e.pointerId); at(e); }; lg.onpointermove = e => { if (lg.hasPointerCapture(e.pointerId)) at(e); }; }
-  $('#back').onclick = () => { if (location.hash) location.hash = ''; else home(); };
+  $('#back').onclick = leave;
   addEventListener('hashchange', route); route(); Brain.start(); // the menu works before the 3D library has arrived
   const three = window.THREE ? Promise.resolve() : new Promise((ok, no) => { const s = $('#three'); s.onload = ok; s.onerror = no; if (window.THREE) ok(); });
   const start = async () => {

@@ -1,0 +1,24 @@
+{
+  "name": "BenGames",
+  "short_name": "BenGames",
+  "description": "Thirty-six games in 3D, many for two people on one screen.",
+  "lang": "en-CA",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "any",
+  "background_color": "#e2462c",
+  "theme_color": "#e2462c",
+  "categories": ["games", "kids"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Snakes and ladders", "url": "./#two-ladders" },
+    { "name": "Balloon pop", "url": "./#two-balloons" },
+    { "name": "Bowling", "url": "./#two-bowling" }
+  ]
+}

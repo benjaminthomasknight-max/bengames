@@ -25,6 +25,12 @@ Then go to http://localhost:8000.
 
 Online play uses a live connection that claude.ai provides, so it only works in the claude.ai version, for people who are signed in and invited. Everything else works anywhere.
 
+## Install it as an app
+
+Served from its own https address, such as GitHub Pages, BenGames can be installed on a phone or a computer. On an Android phone it opens full screen with its own icon; on a computer it opens in a window of its own. Once it has finished loading the first time, it works without internet. In Chrome, press **Install the app** on the menu, or choose **Add to Home screen** in Chrome's own menu.
+
+After changing any file, run `python3 update-sw.py` so that installed copies pick up the change.
+
 ## How the code is laid out
 
 | File | What it does |
@@ -42,6 +48,7 @@ Online play uses a live connection that claude.ai provides, so it only works in 
 | `chesspuzzles.js` | Chess puzzles, generated for BenGames and checked with Stockfish |
 | `net.js` | Online play, including checks on what the other player sends |
 | `words.js` | Word lists |
+| `pwa.js`, `sw.js`, `manifest.webmanifest`, `icons/` | Installing it as an app, and playing without internet |
 
 A turn-based game describes how its board should look with a list of items, and the stage works out what to animate.
 
