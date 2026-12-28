@@ -31,6 +31,10 @@ Served from its own https address, such as GitHub Pages, BenGames can be install
 
 After changing any file, run `python3 update-sw.py` so that installed copies pick up the change.
 
+## A version for small children
+
+`kids.html` is the same app with only the twelve games that suit small children, two easy word games (Spell it and Picture hunt, in `letters.js`), an easy computer player, and no links to other pages. It installs as an app of its own, with its own icon and its own saves. `update-sw.py` writes it from `index.html`. To have both apps on one phone, install this one first.
+
 ## How the code is laid out
 
 | File | What it does |
@@ -45,6 +49,7 @@ After changing any file, run `python3 update-sw.py` so that installed copies pic
 | `brain.js` | Runs the computer players in a separate thread |
 | `boards.js`, `cards.js`, `extras.js`, `puzzles.js`, `tactics.js`, `tiles.js`, `action.js` | The games |
 | `kids.js`, `party.js` | Games for small children and for two people at one screen |
+| `letters.js` | The two word games on `kids.html` |
 | `chesspuzzles.js` | Chess puzzles, generated for BenGames and checked with Stockfish |
 | `net.js` | Online play, including checks on what the other player sends |
 | `words.js` | Word lists |

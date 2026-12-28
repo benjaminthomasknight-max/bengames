@@ -1,9 +1,11 @@
 // BenGames engine: one 3D stage shared by every game.
 // A game describes what should be on the table as a list of items; the engine moves things there.
 const $ = s => document.querySelector(s);
+const SMALL = 'kids' in document.documentElement.dataset; // kids.html, which keeps its own saves
 const store = {
-  get(k) { try { return JSON.parse(localStorage.getItem('bengames.' + k)); } catch { return null; } },
-  set(k, v) { try { localStorage.setItem('bengames.' + k, JSON.stringify(v)); } catch { } }
+  at: SMALL ? 'kidgames.' : 'bengames.',
+  get(k) { try { return JSON.parse(localStorage.getItem(this.at + k)); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(this.at + k, JSON.stringify(v)); } catch { } }
 };
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 

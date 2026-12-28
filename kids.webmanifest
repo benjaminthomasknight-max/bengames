@@ -1,0 +1,20 @@
+{
+  "id": "/bengames/kids.html",
+  "name": "KidGames",
+  "short_name": "KidGames",
+  "description": "Fourteen 3D games for small children, two of them with letters and words.",
+  "lang": "en-CA",
+  "start_url": "./kids.html",
+  "scope": "./kids.html",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "any",
+  "background_color": "#5a3aa0",
+  "theme_color": "#5a3aa0",
+  "categories": ["games", "kids", "education"],
+  "icons": [
+    { "src": "icons/kids-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/kids-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/kids-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

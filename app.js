@@ -2,9 +2,13 @@
 const Cfg = { d: { cards: 'auto', four: false, tips: true, ...(store.get('set') || {}) }, set(k, v) { this.d[k] = v; store.set('set', this.d); } };
 const ORDER = 'chess tactics checkers four three dots ladders reversi backgammon mancala go gomoku cribbage thirtyone klondike spider freecell tiles sudoku fiveletters wordcross merge gems mines fluid cups copycat life hockey bowling balloons tower hopper swing thrust hospital'.split(' ');
 BG.games.sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id));
+// kids.html is this same app with only the games for small children, two word games more, and no way out to other pages
 const DAILY = ['tactics', 'tiles', 'fiveletters', 'wordcross', 'sudoku', 'freecell'];
 // games two people can play on one device, and the ones a small child can enjoy, best first
 const KIDS = 'ladders balloons hockey bowling three cups copycat tower hopper hospital dots four'.split(' '), twoUp = g => (g.opts || []).some(o => o.k === 'mode' && o.choices.some(c => c[0] === 'two'));
+if (SMALL) { KIDS.unshift('spell', 'hunt'); BG.games = KIDS.map(id => BG.games.find(g => g.id === id)); }
+// the name at the top. A link such as kids.html#name=Sam puts a child's name there on that device only; what follows a # is never sent to the web server
+const NAMED = /^#name=/, APP = !SMALL ? 'BenGames' : (() => { if (NAMED.test(location.hash)) { let n = ''; try { n = decodeURIComponent(location.hash.slice(6)).trim(); } catch { } if (/^\p{L}[\p{L}' -]{0,19}$/u.test(n)) store.set('who', n); history.replaceState(history.state, '', location.pathname + location.search); } const w = store.get('who'); return w ? w + 'Games' : 'KidGames'; })();
 const LINK = 'https://claude.ai/artifact/W3j2WVYHJy4CVsdhgX6MJ7';
 const Day = { // one set of puzzles a day, the same for everyone
   key: (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`,
@@ -75,7 +79,7 @@ const G = {
     const g = this.g, d = g.seats && !g.live && this.S ? g.seats(this.S, this) : null, two = this.opt.mode === 'two', top = two ? 1 : 1 - this.me; $('#play').classList.toggle('pair', two);
     [[top, '#seat1'], [1 - top, '#seat0']].forEach(([t, q]) => {
       const e = $(q); e.hidden = !d; if (!d) return; const s = d[t], who = s.name || (two ? (g.sides || ['Cream', 'Dark'])[t] : t === this.me ? 'You' : this.them), cpu = !two && t !== this.me && this.ranked, on = !this.done && this.S.t === t && !this.S.mark, sig = JSON.stringify([s, who, cpu && this.opt.level, on, g.chips]);
-      if (e.dataset.sig === sig) return; e.dataset.sig = sig; e.classList.toggle('on', on); const [i, b, l, c, x, n] = e.children; i.style.background = g.chips[t]; b.textContent = who; l.hidden = !cpu; l.textContent = LEVELS[this.opt.level] || ''; c.innerHTML = (s.cap || []).map(glyph).join(''); c.style.color = g.chips[1 - t]; x.textContent = s.x || ''; n.textContent = s.big ?? ''; n.hidden = s.big === undefined;
+      if (e.dataset.sig === sig) return; e.dataset.sig = sig; e.classList.toggle('on', on); const [i, b, l, c, x, n] = e.children; i.style.background = g.chips[t]; b.textContent = who; l.hidden = !cpu || SMALL; l.textContent = LEVELS[this.opt.level] || ''; c.innerHTML = (s.cap || []).map(glyph).join(''); c.style.color = g.chips[1 - t]; x.textContent = s.x || ''; n.textContent = s.big ?? ''; n.hidden = s.big === undefined;
     });
   },
   async level() { const L = await this.ask('How strong should the computer be?', Object.entries(LEVELS), 'You can change this at any time, even in the middle of a game.'); if (!L || L === this.opt.level) return; this.opt.level = L; this.save(); this.hud(); this.flash('Computer set to ' + LEVELS[L].toLowerCase()); },
@@ -84,7 +88,7 @@ const G = {
     const list = g.live ? (this.lb ? this.lb() : []) : this.done ? [] : [...(g.btns && (!net || Net.ready()) ? g.btns(this.S, this) : []), ...(!net || !Net.g ? [] : Net.g.st.every(Boolean) ? [...(Net.late ? [['Join new game', () => Net.askNew()]] : []), ['Say…', () => Net.chat()], ['Resign', async () => { if (await this.ask('Resign this game?', [[1, 'Resign'], [0, 'Keep playing']])) Net.resign(); }]] : [['Close table', () => { Net.leave(); this.fresh({}); }]])], box = $('#extra'), sig = list.map(b => b[0] + !!b[2]).join();
     this.lf = list.map(b => b[1]); if (sig !== this.bs) { this.bs = sig; box.replaceChildren(...list.map((b, i) => { const e = document.createElement('button'); e.textContent = b[0]; e.disabled = !!b[2]; e.onclick = () => { if (!this.busy || g.live) this.lf[i](); }; return e; })); }
     if (!g.live && !this.done) this.status((net && Net.status()) || (this.asking ? 'Looking for the best move…' : g.say(this.S, this))); this.seats();
-    if (!g.live) document.title = (net && Net.ready() && !this.done && this.S.t === this.me ? 'Your turn: ' : '') + (this.day ? 'Daily ' + g.name.toLowerCase() : g.name) + ' – BenGames';
+    if (!g.live) document.title = (net && Net.ready() && !this.done && this.S.t === this.me ? 'Your turn: ' : '') + (this.day ? 'Daily ' + g.name.toLowerCase() : g.name) + ' – ' + APP;
   },
   big(t) { const e = $('#big'); t = t === undefined ? '' : String(t); if (e.textContent !== t) e.textContent = t; e.hidden = !t; },
   buttons(f) { this.lb = f; this.hud(); },
@@ -93,7 +97,7 @@ const G = {
     $('#look').hidden = true; const b = $('#result'); b.hidden = !r; $('#back2').hidden = !(r && this.g.rate && this.hist.length > 4); $('#status').hidden = !!r; if (!r) return; $('#rt').textContent = r.title; const net = this.opt.mode === 'online'; $('#rx').textContent = r.text + (this.g.live || net ? '' : this.record());
     const a = $('#again'), o = $('#other'); a.textContent = r.next || (this.day ? 'Copy result' : this.g.next || 'Play again'); a.onclick = again || (this.day ? () => this.brag() : net ? () => Net.rematch() : () => this.fresh(this.opt)); o.hidden = true;
     if (this.day) { o.hidden = false; o.textContent = 'More puzzles'; o.onclick = leave; }
-    else if (this.ranked && !again) { const L = Object.keys(LEVELS), i = L.indexOf(this.opt.level), j = r.win ? i + 1 : r.win === false ? i - 1 : -1; if (L[j]) { o.hidden = false; o.textContent = 'Try ' + LEVELS[L[j]].toLowerCase(); o.onclick = () => this.fresh({ ...this.opt, level: L[j] }); } }
+    else if (this.ranked && !again && !SMALL) { const L = Object.keys(LEVELS), i = L.indexOf(this.opt.level), j = r.win ? i + 1 : r.win === false ? i - 1 : -1; if (L[j]) { o.hidden = false; o.textContent = 'Try ' + LEVELS[L[j]].toLowerCase(); o.onclick = () => this.fresh({ ...this.opt, level: L[j] }); } }
     $('#live').textContent = r.title + ' ' + r.text;
   },
   async brag() { const t = `BenGames daily, ${Day.words()}\n${this.g.name}: ` + (this.g.brag ? this.g.brag(this.S, this).filter(Boolean).join('\n') : 'done') + '\n' + LINK; try { await navigator.clipboard.writeText(t); this.flash('Copied. Paste it to a friend'); } catch { const a = document.createElement('textarea'); a.id = 'copy'; a.value = t; a.rows = 8; a.readOnly = true; const p = this.modal('Your result', 'Select the text to copy it.', [a], [[1, 'Done', true]]); a.select(); await p; } },
@@ -113,7 +117,7 @@ const G = {
   tell(title, text) { return this.modal(title, text, [], [[1, 'OK', true]]); },
   async prompt(title, text, go, max = 5) { const i = document.createElement('input'); i.id = max > 5 ? 'nick' : 'ask'; i.maxLength = max; i.autocomplete = 'off'; i.setAttribute('aria-label', title); i.spellcheck = false; const p = this.modal(title, text, [i], [[1, go, true], [0, 'Cancel']]); i.focus(); i.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('#df .main').click(); } }; return (await p) ? i.value.trim() : ''; },
   rules() { const g = this.g, u = document.createElement('ul'); u.append(...g.rules.map(r => { const l = document.createElement('li'); l.textContent = r; return l; })); const s = store.get('stat.' + g.id), out = [u]; if (s && s.lv) { const p = document.createElement('p'); p.className = 'sub'; p.textContent = 'Your record: ' + Object.keys(LEVELS).filter(l => s.lv[l]).map(l => `${s.lv[l].w} of ${s.lv[l].p} on ${l}`).join(', '); out.push(p); } return this.modal('How to play ' + g.name, '', out, [[1, 'Got it', true]]); },
-  pick(op, pick, tog = () => { }) { return op.map(o => { const f = document.createElement('fieldset'), l = document.createElement('legend'); l.textContent = o.label; f.append(l); f.dataset.k = o.k; o.choices.forEach(([v, t]) => { const a = document.createElement('label'), r = document.createElement('input'), s = document.createElement('span'); r.type = 'radio'; r.name = o.k; r.id = 'opt-' + o.k + v; r.checked = pick[o.k] === v; r.onchange = () => { pick[o.k] = v; tog(); if (o.go) o.go(v); }; s.textContent = t; a.append(r, s); f.append(a); }); return f; }); },
+  pick(op, pick, tog = () => { }) { return op.map(o => { if (SMALL && o.k === 'mode') o = { ...o, choices: o.choices.filter(c => c[0] !== 'online') }; const f = document.createElement('fieldset'), l = document.createElement('legend'); l.textContent = o.label; f.append(l); f.dataset.k = o.k; o.choices.forEach(([v, t]) => { const a = document.createElement('label'), r = document.createElement('input'), s = document.createElement('span'); r.type = 'radio'; r.name = o.k; r.id = 'opt-' + o.k + v; r.checked = pick[o.k] === v; r.onchange = () => { pick[o.k] = v; tog(); if (o.go) o.go(v); }; s.textContent = t; a.append(r, s); f.append(a); }); return f; }); },
   settings() {
     const yn = [['yes', 'On'], ['no', 'Off']], b = v => v ? 'yes' : 'no', g = this.g, cards = g && g.cards, redraw = () => { if (this.g && !this.g.live) this.draw(); };
     const op = [{ k: 'sound', label: 'Sound', choices: yn, go: v => { if ((v === 'yes') !== Sound.on) Sound.toggle(); Sound.good(); } }, ...(navigator.vibrate && matchMedia('(pointer:coarse)').matches ? [{ k: 'shake', label: 'Vibration', choices: yn, go: v => { Sound.shake = v === 'yes'; } }] : []),
@@ -122,7 +126,7 @@ const G = {
       { k: 'fps', label: 'Frame rate', choices: [['no', 'Hidden'], ['yes', 'Shown']], go: v => { Cfg.set('fps', v === 'yes'); meter(); } },
       ...(!g || g.id === 'fiveletters' || g.id === 'fluid' ? [{ k: 'cb', label: 'Colour-blind help', choices: [['no', 'Off'], ['yes', 'On']], go: v => { Cfg.set('cb', v === 'yes'); redraw(); } }] : [])];
     const btns = [[0, 'Done', true]]; if (document.fullscreenEnabled) btns.push([1, document.fullscreenElement ? 'Leave full screen' : 'Full screen']);
-    this.modal('Settings', '', this.pick(cards || !g ? op : op.filter(o => o.k !== 'cards' && o.k !== 'four'), { sound: b(Sound.on), shake: b(Sound.shake), top: b(ready && Stage.top), cards: Cfg.d.cards, four: b(Cfg.d.four), cb: b(Cfg.d.cb), fps: b(Cfg.d.fps) }), btns).then(v => { if (v) (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => { }); });
+    this.modal('Settings', '', this.pick(SMALL ? op.filter(o => ['sound', 'shake', 'top'].includes(o.k)) : cards || !g ? op : op.filter(o => o.k !== 'cards' && o.k !== 'four'), { sound: b(Sound.on), shake: b(Sound.shake), top: b(ready && Stage.top), cards: Cfg.d.cards, four: b(Cfg.d.four), cb: b(Cfg.d.cb), fps: b(Cfg.d.fps) }), btns).then(v => { if (v) (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => { }); });
   },
   async setup() {
     const g = this.g, op = (g.opts || []).filter(o => !(this.duo && o.k === 'mode')); if (this.opt.mode === 'online' && !g.live) { if (!await this.ask('Leave the online game?', [[1, 'Leave'], [0, 'Keep playing']], Net.g && Net.g.st.every(Boolean) && !this.done ? 'You can’t come back to it after this.' : '')) return; Net.leave(); return this.fresh({}); } if (g.live && !op.length) { this.clearEnd(); return this.open(g.id, null, this.duo); }
@@ -134,17 +138,17 @@ const G = {
   fresh(opt) { if (this.rv) Look.end(true); this.stop(); this.opt = { ...this.defs(), ...opt, ...(this.duo ? { mode: 'two' } : {}) }; this.sec = 0; this.done = false; this.vk = ''; if (ready) Stage.flip = false; store.set(this.ok, this.day ? store.get(this.ok) : this.opt.mode === 'online' ? { ...this.opt, mode: 'cpu' } : this.opt); const make = () => this.g.init(this.opt), S = this.day ? seeded('bengames ' + this.day + ' ' + this.g.id, make) : make(); this.reset(S); },
   netStart() { this.stop(); this.day = null; this.duo = false; this.opt = { ...this.defs(), ...Net.g.opt }; this.vk = ''; Stage.flip = false; this.done = false; this.reset(Net.g.S, true); if (Net.late) Net.askNew(); },
   reset(S, quiet) { if (this.rv) Look.end(true); this.stop(); this.done = false; this.hist = [S]; this.i = 0; this.S = S; this.ui = {}; if (this.g.enter) this.g.enter(this); if (ready && Stage.objs.size) Stage.sync([], true); this.settle(!quiet); },
-  defs() { return Object.fromEntries((this.g.opts || []).map(o => [o.k, o.def || o.choices[0][0]])); },
+  defs() { return Object.fromEntries((this.g.opts || []).map(o => [o.k, (SMALL && (o.k === 'level' ? 'easy' : o.k === 'mode' && (o.choices.find(c => c[0] !== 'two') || [])[0])) || o.def || o.choices[0][0]])); },
   open(id, day, duo) {
     const g = BG.games.find(x => x.id === id); if (!g) return home(); if (Net.pending && !Net.want) Net.leave(); this.close(); this.S = null; this.g = g; this.day = day ? Day.key() : null; this.duo = !!duo && twoUp(g); this.relay = []; this.lb = null; this.bs = null; this.st = null; this.vk = ''; this.keep = {}; this.fk = null; this.done = false; this.opt = {}; this.banner(null); $('#tip').hidden = true;
-    document.title = g.name + ' – BenGames'; $('#menu').hidden = true; $('#play').hidden = false; $('#play').style.setProperty('--c', g.color); document.body.classList.add('playing'); $('#gname').textContent = g.name; if (this.day || this.duo) $('#gname').append(el('small', '', this.day ? 'Daily puzzle' : 'Two players')); store.set('last', id); scrollTo(0, 0); $('#extra').replaceChildren(); [0, 1].forEach(i => { $('#seat' + i).hidden = true; $('#seat' + i).dataset.sig = ''; });
+    document.title = g.name + ' – ' + APP; $('#menu').hidden = true; $('#play').hidden = false; $('#play').style.setProperty('--c', g.color); document.body.classList.add('playing'); $('#gname').textContent = g.name; if (this.day || this.duo) $('#gname').append(el('small', '', this.day ? 'Daily puzzle' : 'Two players')); store.set('last', id); scrollTo(0, 0); $('#extra').replaceChildren(); [0, 1].forEach(i => { $('#seat' + i).hidden = true; $('#seat' + i).dataset.sig = ''; });
     if (!ready) { this.status(ready === null ? 'Loading…' : 'This browser can’t show 3D graphics. Try another browser or turn on hardware acceleration.'); return; }
     Stage.place($('#stage')); Stage.clear(); if (g.live) Stage.bg = g.color; Sound.kind = g.snd || ''; this.portrait = upright();
-    if (g.live) { this.opt = { ...this.defs(), ...(store.get(this.ok) || (this.duo && g.small)), ...(this.duo ? { mode: 'two' } : {}) }; Stage.setView({ tilt: g.tilt || 55, ...(this.portrait && g.tall || g.view) }); this.h = g.mount(this); Stage.frame = dt => !document.hidden && !$('#dlg').open && this.h.frame(dt); this.hud(); return; }
+    if (g.live) { this.opt = { ...this.defs(), ...(store.get(this.ok) || ((this.duo || SMALL) && g.small)), ...(this.duo ? { mode: 'two' } : {}) }; Stage.setView({ tilt: g.tilt || 55, ...(this.portrait && g.tall || g.view) }); this.h = g.mount(this); Stage.frame = dt => !document.hidden && !$('#dlg').open && this.h.frame(dt); this.hud(); return; }
     if (g.seats) this.hudSpace();
     if (Net.want && Net.g && Net.g.id === id) { Net.want = false; return this.netStart(); } Net.want = false;
     const s = store.get(this.slot); if (s && s.hist && s.hist.length && (!this.day || s.day === this.day)) { try { this.opt = { ...this.defs(), ...s.opt }; this.hist = s.hist; this.i = Math.min(s.i, s.hist.length - 1); this.S = this.hist[this.i]; this.sec = s.sec || 0; this.ui = {}; if (g.enter) g.enter(this); this.done = !!s.over; this.settle(); return; } catch (e) { console.error(e); } }
-    this.fresh(this.day ? g.daily || {} : store.get(this.ok) || (this.duo && g.small) || {}); if (g.tip && Cfg.d.tips && !store.get('seen.' + id)) this.tip(g.tip);
+    this.fresh(this.day ? g.daily || {} : store.get(this.ok) || ((this.duo || SMALL) && g.small) || {}); if (g.tip && Cfg.d.tips && !store.get('seen.' + id)) this.tip(g.tip);
   },
   // what the table should look like under these things: how high its top is, and which board rests on it
   floor(items) { const g = this.g; let y = 0, rest = null, big = 12; for (const it of items) { const f = BASE[it.m]; if (!f) continue; const s = it.s || 1, [w, d, b] = f(it.a || []), p = it.p || [0, 0, 0]; y = Math.min(y, p[1] + b * s); if (w * d * s * s > big) { big = w * d * s * s; rest = [p[0], p[2], w * s / 2, d * s / 2]; } } Stage.set({ c: g.color, kind: g.cards || g.felt ? 'felt' : 'wood', y: y - .012, rest, ...g.table }); },
@@ -279,11 +283,11 @@ function tile(g, href, note, line) { const a = el('a'), im = el('img'), b = el('
 const saved = (g, two) => { const v = !g.live && store.get('game.' + g.id + (two ? '.two' : '')); return v && !v.over && v.hist && (v.hist.length > 1 || v.i > 0 || (g.id === 'backgammon' && v.at)) ? v : null; };
 function cards() {
   // games you were in the middle of, latest first
-  const mid = BG.games.flatMap(g => [[g, saved(g), ''], [g, saved(g, true), 'two-']]).filter(x => x[1]).sort((a, b) => (b[1].at || 0) - (a[1].at || 0)).slice(0, 8), online = Net.g || (Net.saved() || {}).g; $('#resume').hidden = !mid.length;
+  const mid = BG.games.flatMap(g => [[g, saved(g), ''], [g, saved(g, true), 'two-']]).filter(x => x[1]).sort((a, b) => (b[1].at || 0) - (a[1].at || 0)).slice(0, 8), online = !SMALL && (Net.g || (Net.saved() || {}).g); $('#resume').hidden = !mid.length;
   $('#resume .row').replaceChildren(...mid.map(([g, v, two]) => { let t = ''; try { t = v.opt && (g.opts || []).some(o => o.k === 'level') ? (v.opt.mode === 'two' ? 'Two players' : `Computer, ${v.opt.level || 'medium'}`) : g.say(v.hist[v.i], { time: () => G.time(v.sec || 0), opt: v.opt || {}, me: 0 }); } catch { } return tile(g, '#' + two + g.id, '', two ? 'Two players' : t); }));
-  $('#duo .row').replaceChildren(...[...KIDS, ...BG.games.filter(g => twoUp(g) && !KIDS.includes(g.id)).map(g => g.id)].map(id => { const g = BG.games.find(x => x.id === id); return tile(g, '#two-' + id, KIDS.includes(id) ? 'Easy to learn' : '', g.tag); }));
+  $('#duo .row').replaceChildren(...[...KIDS.filter(id => twoUp(BG.games.find(g => g.id === id))), ...BG.games.filter(g => twoUp(g) && !KIDS.includes(g.id)).map(g => g.id)].map(id => { const g = BG.games.find(x => x.id === id); return tile(g, '#two-' + id, KIDS.includes(id) ? 'Easy to learn' : '', g.tag); }));
   // today's puzzles
-  const now = Day.today(), n = Day.streak(); $('#streak').textContent = n > 1 ? `${n} days in a row.` : ''; $('#daily').replaceChildren(...DAILY.map(id => { const g = BG.games.find(x => x.id === id), r = now[id], s = store.get(`game.${id}.day`), part = s && s.day === Day.key() && !s.over && s.hist.length > 1; const a = tile(g, '#daily-' + id, '', r ? 'Done' + (r.note ? ', ' + r.note : '') : part ? 'In progress' : 'Play today’s'); if (r) a.classList.add('ok'); return a; }));
+  const now = Day.today(), n = Day.streak(); $('#streak').textContent = n > 1 ? `${n} days in a row.` : ''; $('#daily').replaceChildren(...(SMALL ? [] : DAILY).map(id => { const g = BG.games.find(x => x.id === id), r = now[id], s = store.get(`game.${id}.day`), part = s && s.day === Day.key() && !s.over && s.hist.length > 1; const a = tile(g, '#daily-' + id, '', r ? 'Done' + (r.note ? ', ' + r.note : '') : part ? 'In progress' : 'Play today’s'); if (r) a.classList.add('ok'); return a; }));
   const like = store.get('liked') || []; if (filter === 'liked' && !like.length) filter = 'all'; const list = shown(); $('#filter [data-f=liked]').hidden = !like.length; $('#none').hidden = !!list.length; $('#lucky').disabled = !list.length;
   $('#games').replaceChildren(...list.map(g => { const s = store.get('stat.' + g.id), b = store.get('best.' + g.id), a = tile(g, link(g), saved(g, link(g).startsWith('#two-')) ? 'In progress' : g.badge ? g.badge() : g.live || g.high ? (b ? 'Best ' + (g.id === 'thrust' ? lapTime(b) : b) : '') : s && s.w ? `Won ${s.w} of ${s.p}` : ''); a.append(el('span', 'long', g.blurb), el('span', 'short', g.tag || '')); if (s && s.lv && Object.values(s.lv).some(x => x.w)) { const e = el('em', '', ...Object.keys(LEVELS).map(l => el('u', s.lv[l] && s.lv[l].w ? 'y' : ''))); e.title = 'Computer beaten on ' + Object.keys(LEVELS).filter(l => s.lv[l] && s.lv[l].w).join(', '); a.append(e); } const h = el('button', 'heart', '♥'), on = like.includes(g.id); h.type = 'button'; h.setAttribute('aria-pressed', on); h.setAttribute('aria-label', `${on ? 'Remove' : 'Add'} ${g.name} ${on ? 'from' : 'to'} favourites`); h.onclick = () => { const l = store.get('liked') || []; store.set('liked', l.includes(g.id) ? l.filter(x => x !== g.id) : [...l, g.id]); cards(); const again = $(`#games [data-h="${g.id}"]`); if (again) again.focus(); }; h.dataset.h = g.id; return el('div', 'tile', a, h); }));
   document.querySelectorAll('#filter button').forEach(b => b.setAttribute('aria-pressed', b.dataset.f === filter)); $('#cont').hidden = !online;
@@ -312,7 +316,7 @@ const Rec = {
 };
 let routed = false, eye = null; // watches whether the picture at the top is on screen
 function hero() {
-  if (!ready) return; Stage.place($('#hero')); Stage.clear(); Stage.bg = '#e2462c'; const w = Stage.cam.aspect; Stage.setView(w < 1.3 ? { w: 8.6, h: 5, y: 2.1, tilt: 24, cz: .3 } : { w: 11.5, h: 4.4, y: 2, tilt: 24 });
+  if (!ready) return; Stage.place($('#hero')); Stage.clear(); if (SMALL) return zoo(); Stage.bg = '#e2462c'; const w = Stage.cam.aspect; Stage.setView(w < 1.3 ? { w: 8.6, h: 5, y: 2.1, tilt: 24, cz: .3 } : { w: 11.5, h: 4.4, y: 2, tilt: 24 });
   Stage.sync([
     { k: 'kn', m: 'chess', a: ['n', true], p: [-.9, 0, .3], r: [0, -.5, 0], s: 1.9 }, { k: 'q', m: 'chess', a: ['q', false], p: [.9, 0, -.9], s: 1.9 }, { k: 'pw', m: 'chess', a: ['p', false], p: [2.3, 0, .9], s: 1.7 },
     ...[[1, 0, -4.1, -.6, .5], [13, 1, -3.4, -.9, .2], [12, 2, -2.7, -1, -.1]].map(([r, s, x, z, a], i) => ({ k: 'c' + i, m: 'card', a: [r, s], p: [x, .8 + i * .03, z], r: [1.12, 0, a], s: 1.25 })),
@@ -321,13 +325,19 @@ function hero() {
   ], true);
   if (!calm) { let t = 0; const o = k => Stage.objs.get(k).o; let vis = true; if (eye) eye.disconnect(); eye = new IntersectionObserver(e => { vis = e.at(-1).isIntersecting; }); eye.observe($('#hero')); Stage.frame = dt => { if (!vis) return false; t += dt; o('g1').rotation.y = t * .8; o('g2').rotation.y = -t * .7; o('g3').rotation.y = t; o('kn').rotation.y = -.5 + Math.sin(t * .6) * .35; o('q').rotation.y = t * .3; }; }
 }
-function home() { G.close(); document.title = 'BenGames'; $('#play').hidden = true; $('#menu').hidden = false; document.body.classList.remove('playing'); cards(); hero(); }
+function zoo() { // the picture on kids.html
+  Stage.bg = '#5a3aa0'; Stage.setView({ w: 10, h: 4, y: 1.5, tilt: 24 });
+  Stage.sync([...[0, 1, 2, 3].map(i => ({ k: 'z' + i, m: 'animal', a: [i], p: [(i - 1.5) * 2.5, 0, -.3], r: [0, (1.5 - i) * .16, 0], s: 2.3 })), ...['A', 'B', 'C'].map((c, i) => ({ k: 'l' + c, m: 'letter', a: [c, ['#ffd23f', '#5fd38a', '#6fb1ee'][i], '#2a1746'], p: [(i - 1) * 2.4, 0, 1.75], r: [.35, (1 - i) * .15, 0], s: 1.15 }))], true);
+  if (!calm) { let t = 0; Stage.frame = dt => { if (scrollY > innerHeight) return false; t += dt; for (let i = 0; i < 4; i++) { const e = Stage.objs.get('z' + i); if (e) e.o.position.y = Math.max(0, Math.sin(t * 2.4 - i * 1.1)) ** 3 * .35; } }; }
+}
+function home() { G.close(); document.title = APP; $('#play').hidden = true; $('#menu').hidden = false; document.body.classList.remove('playing'); cards(); hero(); }
 const home1 = () => { if (!G.g && !$('#menu').hidden && !Net.g) home(); };
 // Back to the menu without leaving the game behind in the history, so the phone's own back gesture doesn't open it again
 const installed = () => matchMedia('(display-mode:fullscreen),(display-mode:standalone)').matches && window === window.top;
 function leave() { if (!location.hash) return home(); if (installed() && history.state && history.state.menu) history.back(); else location.replace('#'); }
-function route() { if (installed() && location.hash && !$('#menu').hidden && history.length > 1 && !history.state && routed) history.replaceState({ menu: 1 }, ''); routed = true; const h = location.hash.slice(1), id = h.replace(/^(daily|two)-/, ''), day = h.startsWith('daily-'), two = h.startsWith('two-'); if (BG.games.some(g => g.id === id) && (!day || DAILY.includes(id))) G.open(id, day, two); else home(); }
+function route() { if (SMALL && NAMED.test(location.hash)) return location.reload(); if (installed() && location.hash && !$('#menu').hidden && history.length > 1 && !history.state && routed) history.replaceState({ menu: 1 }, ''); routed = true; const h = location.hash.slice(1), id = h.replace(/^(daily|two)-/, ''), day = h.startsWith('daily-'), two = h.startsWith('two-'); if (BG.games.some(g => g.id === id) && (!day || DAILY.includes(id))) G.open(id, day, two); else home(); }
 {
+  if (SMALL) $('#top h1').textContent = APP;
   $('#filter').onclick = e => { const f = e.target.dataset.f; if (f) { filter = f; cards(); } };
   $('#find').oninput = e => { words = e.target.value; cards(); }; $('#find').onkeydown = e => { if (e.key === 'Enter') { const g = shown()[0]; if (g) location.hash = link(g); } }; $('#lucky').onclick = () => { const L = shown(); if (L.length) location.hash = link(L[rnd(L.length)]); };
   $('#online').onclick = () => Net.dialog(); $('#rec').onclick = () => Rec.open(); $('#set0').onclick = $('#set').onclick = () => G.settings();
@@ -342,7 +352,7 @@ function route() { if (installed() && location.hash && !$('#menu').hidden && his
     try { await three; Kit.boot(); Stage.init($('#hero')); ready = true; bindStage(Stage.ren.domElement); Stage.ren.domElement.tabIndex = 0; Stage.ren.domElement.setAttribute('aria-label', 'Game board. Use the arrow keys to move and Enter to choose.'); Stage.ren.domElement.setAttribute('role', 'application'); } catch (e) { console.error(e); ready = false; $('#hero').hidden = true; }
     try { await Promise.race([document.fonts.load('40px "Titan One"'), new Promise(r => setTimeout(r, 2500))]); } catch { }
     Stage.onresize = () => { const p = upright(); if (G.g && G.S && !G.g.live && p !== G.portrait) { G.portrait = p; G.draw(G.S, true); } else G.portrait = p; }; Stage.onzoom = z => { $('#fit').hidden = z <= 1.001; };
-    route(); const v = Net.saved(true); if (v && location.hash === '#' + v.g.id) Net.resume(v);
+    route(); const v = !SMALL && Net.saved(true); if (v && location.hash === '#' + v.g.id) Net.resume(v);
   };
   start(); meter();
 }
